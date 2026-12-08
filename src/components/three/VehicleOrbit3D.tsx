@@ -8,13 +8,12 @@ import { THEME_SNAPSHOT_EVENT } from '@/components/ui/ThemeToggle';
 import { getFleetModel, prefetchFleetModels } from './fleetModels';
 
 /**
- * Real-time 3D twin of a fleet photo. The showroom shows the photo at rest and
- * hands off to this view while the user drags, so they can walk all the way
- * around the vehicle; once released it glides back to the photo's camera angle
- * and reports `onHome`, letting the photo fade back in.
+ * The showroom's 3D stage: the branded fleet model on a studio turntable. Drag
+ * to walk all the way around it; on release it coasts, rests, then glides back
+ * to its presentation angle (reported through `onHome`).
  */
 export interface VehicleOrbitHandle {
-  /** Start a drag at the photo's angle. */
+  /** Start a drag from the current view. */
   grab(): void;
   /** Pointer delta since the last call, in CSS px. */
   drag(dx: number, dy: number): void;
@@ -61,6 +60,8 @@ interface Props {
   /** Called once the given vehicle is loaded and drawn (safe to hand off to). */
   onReady?: (vehicle: VehicleType) => void;
   onHome?: () => void;
+  /** WebGL is missing or the model could not be loaded. */
+  onUnavailable?: () => void;
   /** Receives the drag controls (a plain prop: next/dynamic does not forward refs). */
   controlRef: MutableRefObject<VehicleOrbitHandle | null>;
   className?: string;
@@ -71,6 +72,7 @@ export function VehicleOrbit3D({
   active,
   onReady,
   onHome,
+  onUnavailable,
   controlRef,
   className = '',
 }: Props) {
@@ -88,17 +90,14 @@ export function VehicleOrbit3D({
     homing: false,
     active,
   });
-  const cb = useRef({ onReady, onHome });
-  cb.current = { onReady, onHome };
+  const cb = useRef({ onReady, onHome, onUnavailable });
+  cb.current = { onReady, onHome, onUnavailable };
   state.current.active = active;
 
   useImperativeHandle(controlRef, () => ({
     grab() {
       const s = state.current;
-      if (!s.dragging && !s.homing && s.idle === 0) {
-        // Fresh hand-off from the photo: start exactly at its angle
-        s.pose = { ...s.home };
-      }
+      // Pick up from wherever the view is (mid-coast or mid-glide included)
       s.dragging = true;
       s.homing = false;
       s.velocity = 0;
@@ -130,7 +129,8 @@ export function VehicleOrbit3D({
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     } catch {
-      return; // No WebGL: the showroom keeps the photo-only tilt
+      cb.current.onUnavailable?.(); // No WebGL: the showroom shows the branded photo
+      return;
     }
     const width = container.clientWidth || 800;
     const height = container.clientHeight || 450;
@@ -232,7 +232,7 @@ export function VehicleOrbit3D({
           }
         })
         .catch(() => {
-          /* model failed to load: the showroom keeps the photo tilt */
+          if (!disposed && wanted === type) cb.current.onUnavailable?.();
         });
     };
 

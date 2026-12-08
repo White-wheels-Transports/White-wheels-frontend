@@ -14,11 +14,9 @@ const VehicleOrbit3D = dynamic(
   { ssr: false }
 );
 
-/** Horizontal px a drag must travel before the photo hands off to the 3D view. */
-const HANDOFF_PX = 6;
-
 type ViewMode = 'exterior' | 'cabin';
 
+/** Branded photos: shown only where 3D is unavailable (no WebGL, model failed to load). */
 const VEHICLE_IMAGES: Record<VehicleType, string> = {
   car: '/images/fleet/camry.jpg',
   bus_hiace: '/images/fleet/hiace-14.jpg',
@@ -45,120 +43,25 @@ export function FleetShowroomReal() {
   const [viewMode, setViewMode] = useState<ViewMode>('exterior');
   const [groupSize, setGroupSize] = useState<number>(4);
   const [isDragging, setIsDragging] = useState(false);
-  /** 3D twin: mounted near the viewport, ready once its first frame is drawn. */
+  /** The 3D stage mounts shortly before the showroom scrolls into view. */
   const [orbitMounted, setOrbitMounted] = useState(false);
-  /** Vehicle whose 3D model is loaded and drawn (hand-off only goes to that one). */
+  /** Vehicle whose model is loaded and on stage. */
   const [readyVehicle, setReadyVehicle] = useState<VehicleType | null>(null);
-  const [show3D, setShow3D] = useState(false);
+  /** WebGL or the model download failed: show the branded photo instead. */
+  const [use3D, setUse3D] = useState(true);
   const orbitRef = useRef<VehicleOrbitHandle | null>(null);
-  const orbitReadyRef = useRef(false);
-  orbitReadyRef.current = readyVehicle === selectedVehicle;
 
   const stageRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const sheenRef = useRef<HTMLDivElement>(null);
-  /** Starts the animation loop if it is idle (set by the effect below). */
-  const wakeRef = useRef<() => void>(() => undefined);
-
-  const motion = useRef({
-    dragging: false,
-    startX: 0,
-    startY: 0,
-    targetRx: 0,
-    targetRy: 0,
-    targetPanX: 0,
-    currRx: 0,
-    currRy: 0,
-    currPanX: 0,
-    sx: 50,
-    sy: 50,
-    lastX: 0,
-    lastY: 0,
-    /** This drag is driving the 3D view rather than tilting the photo. */
-    handedOff: false,
-  });
+  const drag = useRef({ active: false, lastX: 0, lastY: 0 });
 
   const currentFleet = FLEET.find((f) => f.type === selectedVehicle) ?? FLEET[0];
+  const modelShown = readyVehicle !== null;
+  const loadingModel = use3D && readyVehicle !== selectedVehicle;
 
-  // Spring-damped 3D perspective & turntable pan on the real vehicle photo.
-  // The loop runs only while the photo is moving and on screen, and its
-  // damping is time-based so it feels the same at 60, 120 or 144 Hz.
-  useEffect(() => {
-    const prefersReducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches;
-    if (prefersReducedMotion) return;
-
-    let rafId = 0;
-    let lastTime = 0;
-    let visible = true;
-    let lastSheen = '';
-
-    const tick = (now: number) => {
-      rafId = 0;
-      const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 1 / 60;
-      lastTime = now;
-      const m = motion.current;
-      // Equivalent to the previous per-frame 0.16 / 0.08 at 60 Hz
-      const damp = 1 - Math.exp(-(m.dragging ? 10.5 : 5) * dt);
-      m.currRx += (m.targetRx - m.currRx) * damp;
-      m.currRy += (m.targetRy - m.currRy) * damp;
-      m.currPanX += (m.targetPanX - m.currPanX) * damp;
-
-      if (cardRef.current) {
-        cardRef.current.style.transform = `perspective(1100px) translate3d(${m.currPanX.toFixed(
-          2
-        )}px, 0, 0) rotateX(${m.currRx.toFixed(2)}deg) rotateY(${m.currRy.toFixed(
-          2
-        )}deg) scale(1.07)`;
-      }
-
-      // Only repaint the sheen gradient when the pointer actually moved
-      const sheen = `radial-gradient(circle at ${m.sx.toFixed(1)}% ${m.sy.toFixed(
-        1
-      )}%, rgba(250,172,24,0.18), transparent 55%)`;
-      if (sheenRef.current && sheen !== lastSheen) {
-        sheenRef.current.style.background = sheen;
-        lastSheen = sheen;
-      }
-
-      const settled =
-        Math.abs(m.targetRx - m.currRx) < 0.01 &&
-        Math.abs(m.targetRy - m.currRy) < 0.01 &&
-        Math.abs(m.targetPanX - m.currPanX) < 0.05;
-      if (visible && (m.dragging || !settled)) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        lastTime = 0;
-      }
-    };
-
-    const wake = () => {
-      if (!rafId && visible) rafId = requestAnimationFrame(tick);
-    };
-    wakeRef.current = wake;
-
-    const io = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (visible) wake();
-    });
-    if (stageRef.current) io.observe(stageRef.current);
-
-    wake();
-    return () => {
-      cancelAnimationFrame(rafId);
-      io.disconnect();
-      wakeRef.current = () => undefined;
-    };
-    // Re-attach when the stage element is swapped (exterior <-> cabin view).
-  }, [viewMode, selectedVehicle]);
-
-  // Build the 3D twin shortly before the showroom scrolls into view, so the
-  // first drag hands off instantly. It goes away with the stage (cabin view).
   useEffect(() => {
     const stage = stageRef.current;
-    if (!stage || orbitMounted) return;
+    if (!stage || orbitMounted || !use3D) return;
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
@@ -166,17 +69,16 @@ export function FleetShowroomReal() {
           io.disconnect();
         }
       },
-      { rootMargin: '300px 0px' }
+      { rootMargin: '400px 0px' }
     );
     io.observe(stage);
     return () => io.disconnect();
-  }, [viewMode, orbitMounted]);
+  }, [viewMode, orbitMounted, use3D]);
 
   useEffect(() => {
     if (viewMode !== 'exterior') {
       setOrbitMounted(false);
       setReadyVehicle(null);
-      setShow3D(false);
     }
   }, [viewMode]);
 
@@ -200,7 +102,6 @@ export function FleetShowroomReal() {
 
   const handleSelectVehicle = (type: VehicleType) => {
     setSelectedVehicle(type);
-    setShow3D(false);
     if (type === 'bike') {
       setViewMode('exterior');
       setGroupSize(1);
@@ -229,85 +130,33 @@ export function FleetShowroomReal() {
     router.push('/bookings/new');
   };
 
+  // Drag (or swipe sideways) walks around the model; vertical swipes still scroll the page.
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!use3D) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const m = motion.current;
-    m.dragging = true;
-    m.startX = m.lastX = e.clientX;
-    m.startY = m.lastY = e.clientY;
-    m.handedOff = false;
+    drag.current = { active: true, lastX: e.clientX, lastY: e.clientY };
+    orbitRef.current?.grab();
     setIsDragging(true);
-    wakeRef.current();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const el = stageRef.current;
-    if (!el) return;
-    const m = motion.current;
-    const rect = el.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width;
-    const py = (e.clientY - rect.top) / rect.height;
-    m.sx = px * 100;
-    m.sy = py * 100;
-    wakeRef.current();
-
-    if (m.dragging) {
-      const dx = e.clientX - m.startX;
-      const dy = e.clientY - m.startY;
-
-      // Walk around the vehicle: the photo hands off to its live 3D twin
-      if (!m.handedOff && orbitReadyRef.current && orbitRef.current && Math.abs(dx) > HANDOFF_PX) {
-        m.handedOff = true;
-        orbitRef.current.grab();
-        setShow3D(true);
-        m.targetRx = m.targetRy = m.targetPanX = 0;
-      }
-      if (m.handedOff) {
-        orbitRef.current?.drag(e.clientX - m.lastX, e.clientY - m.lastY);
-        m.lastX = e.clientX;
-        m.lastY = e.clientY;
-        return;
-      }
-
-      // No WebGL (or still loading): tilt the photo instead
-      m.targetRy = Math.max(-18, Math.min(18, dx * 0.09));
-      m.targetRx = Math.max(-8, Math.min(8, -dy * 0.06));
-      m.targetPanX = Math.max(-28, Math.min(28, dx * 0.12));
-      return;
-    }
-
-    // Subtle hover parallax
-    m.targetRx = (0.5 - py) * 5;
-    m.targetRy = (px - 0.5) * 7;
-    m.targetPanX = (px - 0.5) * -10;
+    const d = drag.current;
+    if (!d.active) return;
+    orbitRef.current?.drag(e.clientX - d.lastX, e.clientY - d.lastY);
+    d.lastX = e.clientX;
+    d.lastY = e.clientY;
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const m = motion.current;
-    if (m.dragging) {
-      try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      } catch {
-        // ignore
-      }
-      if (m.handedOff) orbitRef.current?.release();
-      m.dragging = false;
-      m.handedOff = false;
-      m.targetRx = 0;
-      m.targetRy = 0;
-      m.targetPanX = 0;
-      setIsDragging(false);
-      wakeRef.current();
+    if (!drag.current.active) return;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // already released
     }
-  };
-
-  const handlePointerLeave = () => {
-    if (!motion.current.dragging) {
-      motion.current.targetRx = 0;
-      motion.current.targetRy = 0;
-      motion.current.targetPanX = 0;
-      wakeRef.current();
-    }
+    drag.current.active = false;
+    orbitRef.current?.release();
+    setIsDragging(false);
   };
 
   const cabinLayout =
@@ -376,7 +225,7 @@ export function FleetShowroomReal() {
         )}
       </div>
 
-      {/* Main Photorealistic Interactive Stage + Controls */}
+      {/* 3D showroom stage + controls */}
       <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
         <div className="min-w-0 lg:col-span-8">
           {viewMode === 'exterior' || !cabinLayout ? (
@@ -386,54 +235,53 @@ export function FleetShowroomReal() {
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
-              onPointerLeave={handlePointerLeave}
-              className={`group relative aspect-[16/9] w-full touch-pan-y select-none overflow-hidden rounded-2xl border border-border bg-[#0B1220] ${
-                isDragging ? 'cursor-grabbing' : 'cursor-grab'
+              className={`relative aspect-[16/9] w-full touch-pan-y select-none overflow-hidden rounded-2xl border border-border bg-[radial-gradient(ellipse_at_50%_62%,#1b2840_0%,#111b2e_38%,#0B1220_75%)] ${
+                use3D ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''
               }`}
+              aria-label={`${currentFleet.name} in White Wheels livery. Drag to walk around it in 3D.`}
             >
-              <div
-                ref={cardRef}
-                className="relative h-full w-full will-change-transform"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  key={selectedVehicle}
-                  src={VEHICLE_IMAGES[selectedVehicle]}
-                  alt={currentFleet.name}
-                  loading="eager"
-                  decoding="async"
-                  draggable={false}
-                  className="h-full w-full object-cover"
-                />
-                {/* White Wheels livery on the vehicle body (moves with the photo) */}
-                <VehicleLivery vehicle={selectedVehicle} flipped={false} />
-              </div>
-
-              {/* Live 3D twin: takes over while dragging, glides home, then fades back to the photo */}
-              {orbitMounted && (
-                <VehicleOrbit3D
-                  vehicle={selectedVehicle}
-                  active={show3D}
-                  controlRef={orbitRef}
-                  onReady={setReadyVehicle}
-                  onHome={() => setShow3D(false)}
-                  className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ease-out ${
-                    show3D ? 'opacity-100' : 'opacity-0'
-                  }`}
-                />
+              {use3D ? (
+                <>
+                  {orbitMounted && (
+                    <VehicleOrbit3D
+                      vehicle={selectedVehicle}
+                      active
+                      controlRef={orbitRef}
+                      onReady={setReadyVehicle}
+                      onUnavailable={() => setUse3D(false)}
+                      className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ease-out ${
+                        modelShown ? 'opacity-100' : 'opacity-0'
+                      }`}
+                    />
+                  )}
+                  {loadingModel && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <span className="flex items-center gap-2 rounded-full bg-[#0B1220]/70 px-4 py-2 text-xs font-medium text-[#E2E8F0] backdrop-blur-sm">
+                        <span className="h-3 w-3 animate-spin rounded-full border-2 border-gold border-t-transparent" />
+                        Loading {currentFleet.name}
+                      </span>
+                    </div>
+                  )}
+                  <p className="pointer-events-none absolute bottom-2.5 left-3 rounded-full bg-[#0B1220]/55 px-2.5 py-1 text-[11px] text-[#E2E8F0] backdrop-blur-sm sm:bottom-4 sm:left-5 sm:bg-transparent sm:p-0 sm:text-sm sm:text-[#E2E8F0]/80 sm:backdrop-blur-none">
+                    <span className="sm:hidden">Swipe to walk around</span>
+                    <span className="hidden sm:inline">Drag to walk around the vehicle in 3D</span>
+                  </p>
+                </>
+              ) : (
+                <div className="relative h-full w-full">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    key={selectedVehicle}
+                    src={VEHICLE_IMAGES[selectedVehicle]}
+                    alt={currentFleet.name}
+                    loading="eager"
+                    decoding="async"
+                    draggable={false}
+                    className="h-full w-full object-cover"
+                  />
+                  <VehicleLivery vehicle={selectedVehicle} flipped={false} />
+                </div>
               )}
-
-              {/* Dynamic studio light sheen following drag/pointer */}
-              <div
-                ref={sheenRef}
-                className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-                aria-hidden="true"
-              />
-
-              <p className="pointer-events-none absolute bottom-2.5 left-3 rounded-full bg-[#0B1220]/55 px-2.5 py-1 text-[11px] text-[#E2E8F0] backdrop-blur-sm sm:bottom-4 sm:left-5 sm:bg-transparent sm:p-0 sm:text-sm sm:text-[#E2E8F0]/80 sm:backdrop-blur-none">
-                <span className="sm:hidden">Swipe to walk around</span>
-                <span className="hidden sm:inline">Drag to walk around the vehicle in 3D</span>
-              </p>
             </div>
           ) : (
             /* Interactive Architectural Cabin Seat Layout */
