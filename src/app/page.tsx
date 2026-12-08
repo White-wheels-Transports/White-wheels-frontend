@@ -208,7 +208,9 @@ export default function LandingPage() {
         <CabinHeroStage />
 
         <div className="pointer-events-none relative z-10 mx-auto w-full max-w-7xl px-6 lg:px-10">
-          <div className="max-w-4xl space-y-6">
+          {/* Light theme: a frosted pearl panel carries the copy, so the footage
+              around it stays fully clear. Dark theme sets the copy straight on the scrim. */}
+          <div className="max-w-4xl space-y-6 rounded-3xl bg-background/85 p-6 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.45)] ring-1 ring-white/70 backdrop-blur-xl sm:w-fit sm:p-10 dark:rounded-none dark:bg-transparent dark:p-0 dark:shadow-none dark:ring-0 dark:backdrop-blur-none sm:dark:p-0">
             <h1 className="font-display text-[clamp(3rem,7.2vw,6.25rem)] font-bold leading-[0.94] tracking-[-0.04em] text-[#0F172A] dark:text-[#F8FAFC]">
               Step inside. Ride together.
             </h1>

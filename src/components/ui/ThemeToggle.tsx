@@ -6,6 +6,12 @@ import { Moon, Sun } from 'lucide-react';
 
 export type Theme = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'ww-theme';
+/**
+ * Fired on window right before the theme switch copies the screen. WebGL scenes
+ * listen and draw a frame synchronously, so their canvas can be copied (a WebGL
+ * canvas only holds its picture within the task that drew it).
+ */
+export const THEME_SNAPSHOT_EVENT = 'ww:theme-snapshot';
 
 /**
  * Runs in <head> before first paint (see layout.tsx) so the page never flashes
@@ -52,6 +58,8 @@ function snapshotLayer(theme: Theme): { layer: HTMLDivElement; afterMount: () =>
   page.className = document.body.className;
   page.style.cssText = `position:relative;width:${document.documentElement.clientWidth}px;min-height:100%;`;
 
+  window.dispatchEvent(new Event(THEME_SNAPSHOT_EVENT));
+
   const scrolled: [Element, number, number][] = [];
   for (const child of Array.from(document.body.children)) {
     if (child.tagName === 'SCRIPT' || child.classList.contains('theme-wipe')) continue;
@@ -69,7 +77,7 @@ function snapshotLayer(theme: Theme): { layer: HTMLDivElement; afterMount: () =>
         try {
           (twin as HTMLCanvasElement).getContext('2d')?.drawImage(orig, 0, 0);
         } catch {
-          /* tainted or WebGL canvas: the copy shows it blank for a moment */
+          /* tainted canvas: the copy shows it blank for a moment */
         }
       }
     });

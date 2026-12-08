@@ -268,14 +268,14 @@ export function CabinHeroStage() {
         )}
       </div>
 
-      {/* Light theme keeps the footage vivid and only lays pearl where text sits;
-          dark theme keeps the original midnight scrims. */}
+      {/* Light theme: the footage stays clear; the copy sits on its own frosted panel
+          (see page.tsx), so only the nav band and the page edge get pearl. Dark theme keeps the midnight scrims. */}
       {/* Top band: navigation legibility */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-background/90 via-background/45 to-transparent dark:h-36 dark:from-[#0B1220]/75 dark:via-[#0B1220]/30" />
-      {/* Desktop: soft pearl fade behind the headline column */}
-      <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-background/75 via-background/25 to-transparent lg:block dark:hidden" />
-      {/* Lower horizon: headline contrast (WCAG AA in both themes) */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background from-[6%] via-background/70 via-[34%] to-transparent to-[68%] dark:from-[#0B1220] dark:from-0% dark:via-[#0B1220]/45 dark:via-50% dark:to-100%" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-background/90 via-background/60 to-transparent dark:h-36 dark:from-[#0B1220]/75 dark:via-[#0B1220]/30" />
+      {/* Light: short blend into the page below */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background to-transparent dark:hidden" />
+      {/* Dark: lower horizon scrim for headline contrast */}
+      <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-[#0B1220] via-[#0B1220]/45 to-transparent dark:block" />
     </div>
   );
 }
