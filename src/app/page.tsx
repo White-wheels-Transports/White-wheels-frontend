@@ -54,7 +54,7 @@ export default function LandingPage() {
   // regular theme foreground.
   const navTextClass = scrolled
     ? 'text-gray-300 hover:text-white'
-    : 'text-[#1E293B] hover:text-[#0F172A] dark:text-[#E2E8F0] dark:hover:text-[#FFFFFF]';
+    : 'text-[#E2E8F0] hover:text-white';
 
   return (
     <div className="min-h-screen bg-background text-white">
@@ -72,7 +72,7 @@ export default function LandingPage() {
               className="h-9 w-9"
               showWordmark
               wordmarkClassName={`text-xl font-bold tracking-tight ${
-                scrolled ? 'text-white' : 'text-[#0F172A] dark:text-[#F8FAFC]'
+                scrolled ? 'text-white' : 'text-[#F8FAFC]'
               }`}
             />
           </Link>
@@ -138,7 +138,7 @@ export default function LandingPage() {
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               className={`inline-flex items-center justify-center rounded-lg p-2 transition-colors duration-200 ${
-                scrolled ? 'text-white' : 'text-[#0F172A] dark:text-[#F8FAFC]'
+                scrolled ? 'text-white' : 'text-[#F8FAFC]'
               }`}
             >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -208,14 +208,14 @@ export default function LandingPage() {
         <CabinHeroStage />
 
         <div className="pointer-events-none relative z-10 mx-auto w-full max-w-7xl px-6 lg:px-10">
-          {/* Light theme: a frosted pearl panel carries the copy, so the footage
-              around it stays fully clear. Dark theme sets the copy straight on the scrim. */}
-          <div className="max-w-4xl space-y-6 rounded-3xl bg-background/85 p-6 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.45)] ring-1 ring-white/70 backdrop-blur-xl sm:w-fit sm:p-10 dark:rounded-none dark:bg-transparent dark:p-0 dark:shadow-none dark:ring-0 dark:backdrop-blur-none sm:dark:p-0">
-            <h1 className="font-display text-[clamp(3rem,7.2vw,6.25rem)] font-bold leading-[0.94] tracking-[-0.04em] text-[#0F172A] dark:text-[#F8FAFC]">
+          {/* Copy sits straight on the footage in both themes: light text over the
+              drive, with a soft shadow for contrast on bright headlights. */}
+          <div className="max-w-4xl space-y-6 [text-shadow:0_2px_16px_rgba(2,6,23,0.45)]">
+            <h1 className="font-display text-[clamp(3rem,7.2vw,6.25rem)] font-bold leading-[0.94] tracking-[-0.04em] text-[#F8FAFC]">
               Step inside. Ride together.
             </h1>
 
-            <p className="max-w-xl text-base leading-relaxed text-[#334155] dark:text-[#E2E8F0] sm:text-lg">
+            <p className="max-w-xl text-base leading-relaxed text-[#E2E8F0] sm:text-lg">
               Private company-owned vehicles for group travel and escrow-protected parcel
               delivery across Southwest Nigeria.
             </p>
@@ -223,7 +223,7 @@ export default function LandingPage() {
             <div className="pointer-events-auto pt-2">
               <Link
                 href={isAuthenticated ? '/bookings/new' : '/signup'}
-                className="inline-flex items-center gap-3 rounded-xl bg-gold px-7 py-4 text-base font-semibold text-[#0B1220] transition-colors duration-200 hover:bg-[#ffbe3d]"
+                className="inline-flex items-center gap-3 rounded-xl bg-gold px-7 py-4 text-base font-semibold text-[#0B1220] [text-shadow:none] transition-colors duration-200 hover:bg-[#ffbe3d]"
               >
                 <span>Book your vehicle</span>
                 <ArrowRight className="h-5 w-5" aria-hidden="true" />
@@ -417,6 +417,30 @@ export default function LandingPage() {
             <span>© 2026 White Wheels (Transports). Southwest Nigeria fleet operations.</span>
           </div>
         </div>
+        {/* CC BY 4.0 requires crediting the 3D model authors (see public/models/fleet/CREDITS.md) */}
+        <p className="mx-auto mt-6 max-w-7xl px-6 text-xs leading-relaxed text-gray-500 lg:px-10">
+          3D fleet models, restyled in White Wheels livery, adapted from Sketchfab under{' '}
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">
+            CC BY 4.0
+          </a>
+          :{' '}
+          <a href="https://sketchfab.com/3d-models/236a5a6e2fa6420fbdf641f4800cd544" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">
+            Toyota Camry 2020
+          </a>{' '}
+          by ItsDiyor,{' '}
+          <a href="https://sketchfab.com/3d-models/cddcf39773b84b62ac5f247d18eadda2" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">
+            Toyota Hiace L2H3 GLX 2020
+          </a>{' '}
+          by aeroux,{' '}
+          <a href="https://sketchfab.com/3d-models/b59e858adf6944ecba44bd4ce88acfa5" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">
+            Toyota Coaster 2017
+          </a>{' '}
+          by Emmetv96,{' '}
+          <a href="https://sketchfab.com/3d-models/4aabf2a85abd43f98fc4e5f2a5ae62f1" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">
+            delivery motorbike
+          </a>{' '}
+          by caitlin_pillay.
+        </p>
       </footer>
     </div>
   );

@@ -73,6 +73,18 @@ function snapshotLayer(theme: Theme): { layer: HTMLDivElement; afterMount: () =>
       if (orig instanceof HTMLInputElement || orig instanceof HTMLTextAreaElement || orig instanceof HTMLSelectElement) {
         (twin as typeof orig).value = orig.value;
         if (orig instanceof HTMLInputElement) (twin as HTMLInputElement).checked = orig.checked;
+      } else if (orig instanceof HTMLVideoElement && orig.videoWidth) {
+        const still = document.createElement('canvas');
+        still.width = orig.videoWidth;
+        still.height = orig.videoHeight;
+        still.className = orig.className;
+        still.style.cssText = orig.style.cssText;
+        try {
+          still.getContext('2d')?.drawImage(orig, 0, 0);
+          twin.replaceWith(still);
+        } catch {
+          /* cross-origin video: keep the clone (shows its poster) */
+        }
       } else if (orig instanceof HTMLCanvasElement && orig.width && orig.height) {
         try {
           (twin as HTMLCanvasElement).getContext('2d')?.drawImage(orig, 0, 0);

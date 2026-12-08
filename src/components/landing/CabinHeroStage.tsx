@@ -7,13 +7,16 @@ import { useEffect, useRef, useState } from 'react';
  * Plays a real looping POV driving video that follows the site theme:
  * - dark:  /videos/hero-drive.mp4      poster /images/hero-cockpit.jpg
  * - light: /videos/hero-drive-day.mp4  poster /images/hero-cockpit-day.jpg
- * Until the daytime clip exists in public/, light mode keeps the night clip.
+ * Until the daytime clip is added (set HAS_DAY_CLIP), light mode keeps the night clip.
  *
  * Interactive steering feel:
  * - Subtle pointer parallax when hovering
  * - Click/touch & drag left/right to gently steer/shift lanes with smooth
  *   3D yaw, banking roll, and spring-back automotive suspension damping.
  */
+/** Flip to true once public/videos/hero-drive-day.mp4 and public/images/hero-cockpit-day.jpg exist. */
+const HAS_DAY_CLIP = false;
+
 const HERO_MEDIA = {
   night: { video: '/videos/hero-drive.mp4', poster: '/images/hero-cockpit.jpg' },
   day: { video: '/videos/hero-drive-day.mp4', poster: '/images/hero-cockpit-day.jpg' },
@@ -35,29 +38,13 @@ function useIsLightTheme() {
 
 export function CabinHeroStage() {
   const isLight = useIsLightTheme();
-  const [dayAvailable, setDayAvailable] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
-  // Only switch to the daytime clip once we know it is deployed.
-  useEffect(() => {
-    if (!isLight || dayAvailable) return;
-    let cancelled = false;
-    Promise.all([
-      fetch(HERO_MEDIA.day.video, { method: 'HEAD' }),
-      fetch(HERO_MEDIA.day.poster, { method: 'HEAD' }),
-    ])
-      .then((res) => !cancelled && res.every((r) => r.ok) && setDayAvailable(true))
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [isLight, dayAvailable]);
-
-  const media = isLight && dayAvailable ? HERO_MEDIA.day : HERO_MEDIA.night;
+  const media = isLight && HAS_DAY_CLIP ? HERO_MEDIA.day : HERO_MEDIA.night;
 
   // New clip: show its poster until the video is ready again.
   useEffect(() => {
@@ -268,14 +255,14 @@ export function CabinHeroStage() {
         )}
       </div>
 
-      {/* Light theme: the footage stays clear; the copy sits on its own frosted panel
-          (see page.tsx), so only the nav band and the page edge get pearl. Dark theme keeps the midnight scrims. */}
+      {/* Light text sits on the footage in both themes; thin navy scrims keep it
+          readable while the drive stays visible. */}
       {/* Top band: navigation legibility */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-background/90 via-background/60 to-transparent dark:h-36 dark:from-[#0B1220]/75 dark:via-[#0B1220]/30" />
-      {/* Light: short blend into the page below */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background to-transparent dark:hidden" />
-      {/* Dark: lower horizon scrim for headline contrast */}
-      <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-[#0B1220] via-[#0B1220]/45 to-transparent dark:block" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#0B1220]/70 via-[#0B1220]/25 to-transparent" />
+      {/* Lower scrim behind the headline (navy, both themes; lighter in light mode) */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B1220]/75 via-[#0B1220]/25 via-45% to-transparent to-75% dark:from-[#0B1220] dark:via-[#0B1220]/45 dark:via-50% dark:to-100%" />
+      {/* Light: short blend into the pearl page below */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background to-transparent dark:hidden" />
     </div>
   );
 }

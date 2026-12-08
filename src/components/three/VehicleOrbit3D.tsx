@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { VehicleType } from '@/types/booking';
 import { THEME_SNAPSHOT_EVENT } from '@/components/ui/ThemeToggle';
-import { createVehicleModel, disposeModel } from './vehicleModels';
+import { getFleetModel, prefetchFleetModels } from './fleetModels';
 
 /**
  * Real-time 3D twin of a fleet photo. The showroom shows the photo at rest and
@@ -23,7 +23,7 @@ export interface VehicleOrbitHandle {
 }
 
 interface Pose {
-  /** Camera azimuth around the vehicle (radians, 0 = looking at the rear). */
+  /** Camera azimuth around the vehicle (radians, 0 = looking at the tail; nose is -z). */
   theta: number;
   /** Camera polar angle from straight up (radians). */
   phi: number;
@@ -31,14 +31,23 @@ interface Pose {
   lookY: number;
 }
 
-/** Camera poses that line the model up with each studio photo. */
+/**
+ * Camera poses that line each model up with its studio photo. Radius is in
+ * vehicle lengths, lookY in vehicle heights, so they hold for any model scale.
+ */
 const HOME: Record<VehicleType, Pose> = {
-  car: { theta: 2.2, phi: 1.36, radius: 6.4, lookY: 0.62 },
-  bus_hiace: { theta: 2.25, phi: 1.34, radius: 8.4, lookY: 1.0 },
-  bus_hiace_18: { theta: 2.25, phi: 1.34, radius: 8.6, lookY: 1.05 },
-  bus_coaster: { theta: 0.95, phi: 1.34, radius: 11, lookY: 1.35 },
-  bike: { theta: 1.95, phi: 1.32, radius: 4.4, lookY: 0.62 },
+  car: { theta: 3.75, phi: 1.42, radius: 1.18, lookY: 0.4 },
+  bus_hiace: { theta: 3.72, phi: 1.4, radius: 1.3, lookY: 0.45 },
+  bus_hiace_18: { theta: 3.72, phi: 1.4, radius: 1.28, lookY: 0.45 },
+  bus_coaster: { theta: 2.2, phi: 1.4, radius: 1.28, lookY: 0.45 },
+  bike: { theta: 2.05, phi: 1.4, radius: 1.75, lookY: 0.48 },
 };
+
+/** HOME pose for a loaded model, in metres. */
+function homeFor(type: VehicleType, dims: THREE.Vector3): Pose {
+  const h = HOME[type];
+  return { ...h, radius: h.radius * dims.z, lookY: h.lookY * dims.y };
+}
 
 const PHI_MIN = 0.9;
 const PHI_MAX = 1.47;
@@ -49,7 +58,8 @@ interface Props {
   vehicle: VehicleType;
   /** True while the 3D view is on screen (renders only then). */
   active: boolean;
-  onReady?: () => void;
+  /** Called once the given vehicle is loaded and drawn (safe to hand off to). */
+  onReady?: (vehicle: VehicleType) => void;
   onHome?: () => void;
   /** Receives the drag controls (a plain prop: next/dynamic does not forward refs). */
   controlRef: MutableRefObject<VehicleOrbitHandle | null>;
@@ -70,8 +80,8 @@ export function VehicleOrbit3D({
     wake(): void;
   } | null>(null);
   const state = useRef({
-    pose: { ...HOME[vehicle] },
-    home: HOME[vehicle],
+    pose: { ...HOME[vehicle] } as Pose,
+    home: HOME[vehicle] as Pose,
     dragging: false,
     velocity: 0,
     idle: 0,
@@ -144,7 +154,7 @@ export function VehicleOrbit3D({
     scene.environment = envTex;
     scene.environmentIntensity = 0.9;
 
-    scene.add(new THREE.HemisphereLight('#dfe7ff', '#0b1220', 1.1));
+    scene.add(new THREE.HemisphereLight('#dfe7ff', '#0b1220', 0.8));
     const key = new THREE.DirectionalLight('#fff6e8', 2.6);
     key.position.set(5, 11, 4);
     scene.add(key);
@@ -152,9 +162,22 @@ export function VehicleOrbit3D({
     rim.position.set(-6, 7, -6);
     scene.add(rim);
 
+    // Unlit studio floor: deep navy with a soft pool of light under the vehicle,
+    // like the fleet photography (a lit floor reads grey next to the photos)
+    const floorCanvas = document.createElement('canvas');
+    floorCanvas.width = floorCanvas.height = 256;
+    const fctx = floorCanvas.getContext('2d')!;
+    const pool = fctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    pool.addColorStop(0, '#1b2840');
+    pool.addColorStop(0.35, '#111b2e');
+    pool.addColorStop(1, '#0B1220');
+    fctx.fillStyle = pool;
+    fctx.fillRect(0, 0, 256, 256);
+    const floorTex = new THREE.CanvasTexture(floorCanvas);
+    floorTex.colorSpace = THREE.SRGBColorSpace;
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(30, 96),
-      new THREE.MeshStandardMaterial({ color: '#0d1626', roughness: 0.18, metalness: 0.75 })
+      new THREE.MeshBasicMaterial({ map: floorTex, fog: true })
     );
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
@@ -177,26 +200,40 @@ export function VehicleOrbit3D({
     const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 80);
     const look = new THREE.Vector3();
 
+    // Models are cached and shared (see fleetModels), so they are swapped, never disposed here.
     let model: THREE.Group | null = null;
-    let modelType: VehicleType | null = null;
+    let wanted: VehicleType | null = null;
+    let disposed = false;
+    let prefetched = false;
     const setVehicle = (type: VehicleType) => {
-      if (type === modelType) return;
-      modelType = type;
-      if (model) {
-        scene.remove(model);
-        disposeModel(model);
-      }
-      model = createVehicleModel(type);
-      scene.add(model);
-      const s = state.current;
-      s.home = HOME[type];
-      s.pose = { ...HOME[type] };
-      s.dragging = false;
-      s.homing = false;
-      s.velocity = 0;
-      s.idle = 0;
-      ring.scale.setScalar(type === 'bus_coaster' ? 1.45 : type === 'bike' ? 0.6 : 1);
-      wake();
+      if (type === wanted) return;
+      wanted = type;
+      getFleetModel(type)
+        .then((next) => {
+          if (disposed || wanted !== type) return;
+          if (model) scene.remove(model);
+          model = next;
+          scene.add(model);
+          const dims = model.userData.dims as THREE.Vector3;
+          const s = state.current;
+          s.home = homeFor(type, dims);
+          s.pose = { ...s.home };
+          s.dragging = false;
+          s.homing = false;
+          s.velocity = 0;
+          s.idle = 0;
+          ring.scale.setScalar(Math.max(0.45, (dims.z * 0.62) / 4.5));
+          place(s.pose);
+          renderer.render(scene, camera);
+          cb.current.onReady?.(type);
+          if (!prefetched) {
+            prefetched = true;
+            prefetchFleetModels(type);
+          }
+        })
+        .catch(() => {
+          /* model failed to load: the showroom keeps the photo tilt */
+        });
     };
 
     const place = (p: Pose) => {
@@ -281,11 +318,8 @@ export function VehicleOrbit3D({
     window.addEventListener(THEME_SNAPSHOT_EVENT, onSnapshot);
     document.addEventListener('visibilitychange', wake);
 
+    // onReady fires only after the model is in and drawn, so a hand-off never shows an empty stage
     setVehicle(vehicle);
-    // Draw the first frame now so the hand-off never shows an empty canvas
-    place(state.current.pose);
-    renderer.render(scene, camera);
-    cb.current.onReady?.();
 
     return () => {
       cancelAnimationFrame(raf);
@@ -294,7 +328,8 @@ export function VehicleOrbit3D({
       window.removeEventListener(THEME_SNAPSHOT_EVENT, onSnapshot);
       document.removeEventListener('visibilitychange', wake);
       api.current = null;
-      if (model) disposeModel(model);
+      disposed = true;
+      if (model) scene.remove(model);
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh) {
           o.geometry.dispose();
@@ -302,6 +337,7 @@ export function VehicleOrbit3D({
         }
       });
       envTex.dispose();
+      floorTex.dispose();
       pmrem.dispose();
       renderer.dispose();
       if (dom.parentNode === container) container.removeChild(dom);

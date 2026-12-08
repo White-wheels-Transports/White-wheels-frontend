@@ -95,3 +95,33 @@ export function getLiveryTexture(): THREE.CanvasTexture {
   liveryTex = finish(c);
   return liveryTex;
 }
+
+const plateTex: Partial<Record<'gltf' | 'decal', THREE.CanvasTexture>> = {};
+/**
+ * Number plate: emblem + "WHITE WHEELS" on white, used in place of a model's own
+ * plate. `gltfUv` picks the glTF texture orientation (material maps) or the
+ * standard one (decals).
+ */
+export function getPlateTexture(gltfUv: boolean): THREE.CanvasTexture {
+  const key = gltfUv ? 'gltf' : 'decal';
+  const cached = plateTex[key];
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#F8FAFC';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = '#0F172A';
+  ctx.strokeRect(7, 7, c.width - 14, c.height - 14);
+  drawEmblem(ctx, 140, 128, 170);
+  ctx.fillStyle = '#0F172A';
+  ctx.textBaseline = 'middle';
+  ctx.font = `700 112px ${displayFont()}`;
+  ctx.fillText('WHITE WHEELS', 250, 132, 730);
+  const tex = finish(c);
+  tex.flipY = !gltfUv;
+  plateTex[key] = tex;
+  return tex;
+}

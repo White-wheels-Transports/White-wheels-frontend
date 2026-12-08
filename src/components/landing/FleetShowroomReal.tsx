@@ -47,11 +47,12 @@ export function FleetShowroomReal() {
   const [isDragging, setIsDragging] = useState(false);
   /** 3D twin: mounted near the viewport, ready once its first frame is drawn. */
   const [orbitMounted, setOrbitMounted] = useState(false);
-  const [orbitReady, setOrbitReady] = useState(false);
+  /** Vehicle whose 3D model is loaded and drawn (hand-off only goes to that one). */
+  const [readyVehicle, setReadyVehicle] = useState<VehicleType | null>(null);
   const [show3D, setShow3D] = useState(false);
   const orbitRef = useRef<VehicleOrbitHandle | null>(null);
   const orbitReadyRef = useRef(false);
-  orbitReadyRef.current = orbitReady;
+  orbitReadyRef.current = readyVehicle === selectedVehicle;
 
   const stageRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -174,7 +175,7 @@ export function FleetShowroomReal() {
   useEffect(() => {
     if (viewMode !== 'exterior') {
       setOrbitMounted(false);
-      setOrbitReady(false);
+      setReadyVehicle(null);
       setShow3D(false);
     }
   }, [viewMode]);
@@ -414,7 +415,7 @@ export function FleetShowroomReal() {
                   vehicle={selectedVehicle}
                   active={show3D}
                   controlRef={orbitRef}
-                  onReady={() => setOrbitReady(true)}
+                  onReady={setReadyVehicle}
                   onHome={() => setShow3D(false)}
                   className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ease-out ${
                     show3D ? 'opacity-100' : 'opacity-0'
