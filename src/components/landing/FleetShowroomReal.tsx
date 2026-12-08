@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { WhiteWheelsLogo } from '@/components/brand/WhiteWheelsLogo';
 import { FLEET, type VehicleType } from '@/types/booking';
 import { useBookingStore } from '@/store/booking';
 
@@ -38,6 +39,10 @@ export function FleetShowroomReal() {
   const stageRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const sheenRef = useRef<HTMLDivElement>(null);
+  /** Starts the animation loop if it is idle (set by the effect below). */
+  const wakeRef = useRef<() => void>(() => undefined);
+  const flippedRef = useRef(false);
+  flippedRef.current = flippedAngle;
 
   const motion = useRef({
     dragging: false,
@@ -56,7 +61,9 @@ export function FleetShowroomReal() {
 
   const currentFleet = FLEET.find((f) => f.type === selectedVehicle) ?? FLEET[0];
 
-  // Smooth 60fps spring-damped 3D perspective & turntable pan on the real vehicle photo
+  // Spring-damped 3D perspective & turntable pan on the real vehicle photo.
+  // The loop runs only while the photo is moving and on screen, and its
+  // damping is time-based so it feels the same at 60, 120 or 144 Hz.
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
@@ -64,15 +71,23 @@ export function FleetShowroomReal() {
     if (prefersReducedMotion) return;
 
     let rafId = 0;
-    const tick = () => {
+    let lastTime = 0;
+    let visible = true;
+    let lastSheen = '';
+
+    const tick = (now: number) => {
+      rafId = 0;
+      const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 1 / 60;
+      lastTime = now;
       const m = motion.current;
-      const damp = m.dragging ? 0.16 : 0.08;
+      // Equivalent to the previous per-frame 0.16 / 0.08 at 60 Hz
+      const damp = 1 - Math.exp(-(m.dragging ? 10.5 : 5) * dt);
       m.currRx += (m.targetRx - m.currRx) * damp;
       m.currRy += (m.targetRy - m.currRy) * damp;
       m.currPanX += (m.targetPanX - m.currPanX) * damp;
 
       if (cardRef.current) {
-        const flipScaleX = flippedAngle ? -1 : 1;
+        const flipScaleX = flippedRef.current ? -1 : 1;
         cardRef.current.style.transform = `perspective(1100px) translate3d(${m.currPanX.toFixed(
           2
         )}px, 0, 0) rotateX(${m.currRx.toFixed(2)}deg) rotateY(${m.currRy.toFixed(
@@ -80,17 +95,49 @@ export function FleetShowroomReal() {
         )}deg) scaleX(${flipScaleX}) scale(1.07)`;
       }
 
-      if (sheenRef.current) {
-        sheenRef.current.style.background = `radial-gradient(circle at ${m.sx.toFixed(
-          1
-        )}% ${m.sy.toFixed(1)}%, rgba(250,172,24,0.18), transparent 55%)`;
+      // Only repaint the sheen gradient when the pointer actually moved
+      const sheen = `radial-gradient(circle at ${m.sx.toFixed(1)}% ${m.sy.toFixed(
+        1
+      )}%, rgba(250,172,24,0.18), transparent 55%)`;
+      if (sheenRef.current && sheen !== lastSheen) {
+        sheenRef.current.style.background = sheen;
+        lastSheen = sheen;
       }
 
-      rafId = requestAnimationFrame(tick);
+      const settled =
+        Math.abs(m.targetRx - m.currRx) < 0.01 &&
+        Math.abs(m.targetRy - m.currRy) < 0.01 &&
+        Math.abs(m.targetPanX - m.currPanX) < 0.05;
+      if (visible && (m.dragging || !settled)) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        lastTime = 0;
+      }
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const wake = () => {
+      if (!rafId && visible) rafId = requestAnimationFrame(tick);
+    };
+    wakeRef.current = wake;
+
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) wake();
+    });
+    if (stageRef.current) io.observe(stageRef.current);
+
+    wake();
+    return () => {
+      cancelAnimationFrame(rafId);
+      io.disconnect();
+      wakeRef.current = () => undefined;
+    };
+    // Re-attach when the stage element is swapped (exterior <-> cabin view).
+  }, [viewMode, selectedVehicle]);
+
+  // Flipping the 3/4 angle changes the transform even when nothing else moves
+  useEffect(() => {
+    wakeRef.current();
   }, [flippedAngle]);
 
   const handleGroupSizeChange = (size: number) => {
@@ -139,6 +186,7 @@ export function FleetShowroomReal() {
     motion.current.startY = e.clientY;
     motion.current.accumulatedDragX = 0;
     setIsDragging(true);
+    wakeRef.current();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -149,6 +197,7 @@ export function FleetShowroomReal() {
     const py = (e.clientY - rect.top) / rect.height;
     motion.current.sx = px * 100;
     motion.current.sy = py * 100;
+    wakeRef.current();
 
     if (motion.current.dragging) {
       const dx = e.clientX - motion.current.startX;
@@ -186,6 +235,7 @@ export function FleetShowroomReal() {
       motion.current.targetRy = 0;
       motion.current.targetPanX = 0;
       setIsDragging(false);
+      wakeRef.current();
     }
   };
 
@@ -194,6 +244,7 @@ export function FleetShowroomReal() {
       motion.current.targetRx = 0;
       motion.current.targetRy = 0;
       motion.current.targetPanX = 0;
+      wakeRef.current();
     }
   };
 
@@ -299,6 +350,15 @@ export function FleetShowroomReal() {
                 className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
                 aria-hidden="true"
               />
+
+              {/* White Wheels fleet badge: every vehicle is company-owned */}
+              <div className="pointer-events-none absolute left-4 top-4 inline-flex items-center rounded-full border border-[#F8FAFC]/15 bg-[#0B1220]/70 py-1.5 pl-2 pr-3 backdrop-blur-sm">
+                <WhiteWheelsLogo
+                  className="h-5 w-5"
+                  showWordmark
+                  wordmarkClassName="text-xs font-semibold tracking-wide text-[#F8FAFC]"
+                />
+              </div>
 
               <p className="pointer-events-none absolute bottom-4 left-5 text-sm text-[#E2E8F0]/80">
                 Drag left or right to rotate vehicle view

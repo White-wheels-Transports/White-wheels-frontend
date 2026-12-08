@@ -23,7 +23,6 @@ const selectClass = `${controlClass} appearance-none pr-10`;
 const providerOptions = [
   { value: 'paystack', label: 'Paystack' },
   { value: 'monnify', label: 'Monnify' },
-  { value: 'mock', label: 'Demo provider (test mode)' },
 ];
 const channelOptions = [
   { value: 'card', label: 'Card' },

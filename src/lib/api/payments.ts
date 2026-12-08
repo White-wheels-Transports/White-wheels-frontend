@@ -56,17 +56,6 @@ export async function verifyPayment(reference: string): Promise<{ payment: Payme
   return data.data;
 }
 
-export async function completeMockPayment(
-  reference: string,
-  outcome: 'success' | 'failed' | 'pending' = 'success',
-): Promise<{ payment: PaymentRecord; booking: Booking; mockStatus: string }> {
-  const { data } = await apiClient.post<{ data: { payment: PaymentRecord; booking: Booking; mockStatus: string } }>(
-    `/api/v1/payments/mock/${encodeURIComponent(reference)}/complete`,
-    { outcome },
-  );
-  return data.data;
-}
-
 export async function previewBookingRefund(id: string): Promise<{
   amountPaidKobo: number;
   refundPercent: number;

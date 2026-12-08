@@ -22,13 +22,11 @@ import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { cancelBooking } from '@/lib/api/bookings';
 import { extractApiError } from '@/lib/api/client';
 import {
-  completeMockPayment,
   listBookingPayments,
   previewBookingRefund,
   reopenBooking,
   startBookingPayment,
   verifyPayment,
-  type PaymentRecord,
 } from '@/lib/api/payments';
 import { listStates } from '@/lib/api/pricing';
 import { formatCurrency } from '@/lib/utils';
@@ -70,7 +68,6 @@ export default function BookingDetailPage() {
     groupSize: '',
   });
   const [showRefund, setShowRefund] = useState(false);
-  const [activeMockPayment, setActiveMockPayment] = useState<PaymentRecord | null>(null);
   const bookingQuery = useQuery({
     queryKey: ['customer-booking', id],
     queryFn: () => getBooking(id),
@@ -152,10 +149,9 @@ export default function BookingDetailPage() {
     mutationFn: (option: 'full' | 'half' | 'balance') => startBookingPayment(id, option),
     onSuccess: (result) => {
       refresh();
-      if (result.payment.authorizationUrl?.startsWith('mock://')) {
-        setActiveMockPayment(result.payment);
-        toast('Development payment simulation is ready');
-      } else if (result.payment.authorizationUrl) {
+      if (result.payment.authorizationUrl) {
+        // Paystack / Monnify checkout. They send the customer back to
+        // /bookings/payment-complete, which verifies the payment.
         window.location.assign(result.payment.authorizationUrl);
       } else {
         toast.success('Payment status updated');
@@ -189,12 +185,7 @@ export default function BookingDetailPage() {
   });
   const verify = useMutation({
     mutationFn: verifyPayment,
-    onSuccess: () => { toast.success('Payment status checked with provider'); setActiveMockPayment(null); refresh(); },
-    onError: (error) => toast.error(extractApiError(error)),
-  });
-  const mock = useMutation({
-    mutationFn: (reference: string) => completeMockPayment(reference, 'success'),
-    onSuccess: () => { toast.success('Mock payment completed'); setActiveMockPayment(null); refresh(); },
+    onSuccess: () => { toast.success('Payment status checked with provider'); refresh(); },
     onError: (error) => toast.error(extractApiError(error)),
   });
 
@@ -348,8 +339,7 @@ export default function BookingDetailPage() {
                       </div>
                       <div className="text-right">
                         <p className="text-sm font-bold text-white">{formatCurrency(item.amountKobo / 100)}</p>
-                        {item.status === 'pending' && item.provider !== 'mock' && <button type="button" onClick={() => verify.mutate(item.reference)} disabled={verify.isPending} className="mt-1 text-[11px] font-semibold text-gold">Verify status</button>}
-                        {item.status === 'pending' && item.provider === 'mock' && <button type="button" onClick={() => { setActiveMockPayment(item); }} className="mt-1 text-[11px] font-semibold text-gold">Finish test payment</button>}
+                        {item.status === 'pending' && <button type="button" onClick={() => verify.mutate(item.reference)} disabled={verify.isPending} className="mt-1 text-[11px] font-semibold text-gold">Verify status</button>}
                       </div>
                     </div>
                   </li>
@@ -361,16 +351,6 @@ export default function BookingDetailPage() {
                 <span className="text-gray-400">Refund · {refund.status}</span><span className="font-semibold text-white">{formatCurrency(refund.amountKobo / 100)}</span>
               </div>
             ))}
-            {activeMockPayment && (
-              <div className="mt-4 rounded-xl border border-gold/20 bg-gold/5 p-4">
-                <p className="text-sm font-semibold text-white">Test checkout · {activeMockPayment.reference}</p>
-                <p className="mt-1 text-xs text-gray-400">This is the backend mock provider, not a real payment.</p>
-                <div className="mt-3 flex gap-2">
-                  <button type="button" onClick={() => mock.mutate(activeMockPayment.reference)} disabled={mock.isPending} className="rounded-lg bg-gold px-3 py-2 text-xs font-bold text-black">Simulate success</button>
-                  <button type="button" onClick={() => verify.mutate(activeMockPayment.reference)} disabled={verify.isPending} className="rounded-lg border border-border px-3 py-2 text-xs text-white">Check status</button>
-                </div>
-              </div>
-            )}
           </article>
 
           <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
