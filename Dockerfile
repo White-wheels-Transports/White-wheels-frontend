@@ -51,10 +51,11 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0
 
 # Standalone server (includes its own minimal node_modules) + static assets.
-# (There is no public/ folder yet; if you add one, also copy it:
-#  COPY --from=build --chown=node:node /app/public ./public)
+# The standalone output does NOT include public/ or .next/static: both must be
+# copied, or every /images, /videos and /_next/static request returns 404.
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
 
 # Never run as root.
 USER node

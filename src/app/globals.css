@@ -53,10 +53,10 @@ html.dark,
 html.light,
 .theme-scope-light {
   color-scheme: light;
-  --bg: 248 249 252;           /* #F8F9FC — crisp architectural pearl */
+  --bg: 243 245 249;           /* #F3F5F9 — cool pearl page, so white surfaces read as raised */
   --surface: 255 255 255;      /* #FFFFFF — pure bright surface */
   --surface-raised: 238 242 248; /* #EEF2F8 — cool pearl slate tint */
-  --border: 218 225 236;       /* #DAE1EC — crisp architectural hairline */
+  --border: 211 219 231;       /* #D3DBE7 — hairlines visible on white and on pearl */
   --fg: 15 23 42;              /* #0F172A — deep midnight navy ink (high contrast!) */
   --gold: 250 172 24;          /* #FAAC18 — bright gold buttons/fills */
   --gold-text: 168 104 0;      /* #A86800 — deep burnished gold text (WCAG AA on white) */

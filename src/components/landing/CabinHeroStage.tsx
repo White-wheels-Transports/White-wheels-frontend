@@ -4,20 +4,66 @@ import { useEffect, useRef, useState } from 'react';
 
 /**
  * Interactive In-Vehicle Cockpit Hero Stage.
- * Plays the real looping POV driving video (/videos/hero-drive.mp4) with
- * /images/hero-cockpit.jpg as instant poster.
+ * Plays a real looping POV driving video that follows the site theme:
+ * - dark:  /videos/hero-drive.mp4      poster /images/hero-cockpit.jpg
+ * - light: /videos/hero-drive-day.mp4  poster /images/hero-cockpit-day.jpg
+ * Until the daytime clip exists in public/, light mode keeps the night clip.
  *
  * Interactive steering feel:
  * - Subtle pointer parallax when hovering
  * - Click/touch & drag left/right to gently steer/shift lanes with smooth
  *   3D yaw, banking roll, and spring-back automotive suspension damping.
  */
+const HERO_MEDIA = {
+  night: { video: '/videos/hero-drive.mp4', poster: '/images/hero-cockpit.jpg' },
+  day: { video: '/videos/hero-drive-day.mp4', poster: '/images/hero-cockpit-day.jpg' },
+} as const;
+
+/** Tracks the html.light / html.dark class set by the theme toggle. */
+function useIsLightTheme() {
+  const [isLight, setIsLight] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    const read = () => setIsLight(root.classList.contains('light'));
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+  return isLight;
+}
+
 export function CabinHeroStage() {
+  const isLight = useIsLightTheme();
+  const [dayAvailable, setDayAvailable] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+
+  // Only switch to the daytime clip once we know it is deployed.
+  useEffect(() => {
+    if (!isLight || dayAvailable) return;
+    let cancelled = false;
+    Promise.all([
+      fetch(HERO_MEDIA.day.video, { method: 'HEAD' }),
+      fetch(HERO_MEDIA.day.poster, { method: 'HEAD' }),
+    ])
+      .then((res) => !cancelled && res.every((r) => r.ok) && setDayAvailable(true))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isLight, dayAvailable]);
+
+  const media = isLight && dayAvailable ? HERO_MEDIA.day : HERO_MEDIA.night;
+
+  // New clip: show its poster until the video is ready again.
+  useEffect(() => {
+    setVideoReady(false);
+    setVideoFailed(false);
+  }, [media.video]);
 
   const dragState = useRef({
     active: false,
@@ -137,6 +183,15 @@ export function CabinHeroStage() {
     const video = videoRef.current;
     const wrap = wrapRef.current;
     if (!video || !wrap) return;
+    // React never writes the `muted` ATTRIBUTE into server-rendered HTML, and
+    // iOS/Android only autoplay videos that are muted (and inline). Force both
+    // before asking to play, or phones just show the still photo.
+    video.muted = true;
+    video.defaultMuted = true;
+    video.setAttribute('muted', '');
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+
     let onScreen = true;
     const sync = () => {
       if (onScreen && !document.hidden) void video.play().catch(() => undefined);
@@ -152,7 +207,7 @@ export function CabinHeroStage() {
       io.disconnect();
       document.removeEventListener('visibilitychange', sync);
     };
-  }, [videoFailed]);
+  }, [videoFailed, media.video]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     // Do not hijack clicks on links/buttons inside the hero
@@ -167,7 +222,7 @@ export function CabinHeroStage() {
   return (
     <div
       onPointerDown={handlePointerDown}
-      className={`absolute inset-0 overflow-hidden bg-[#0B1220] select-none ${
+      className={`absolute inset-0 overflow-hidden bg-background select-none ${
         isDragging ? 'cursor-grabbing' : 'cursor-grab'
       }`}
       aria-hidden="true"
@@ -179,7 +234,7 @@ export function CabinHeroStage() {
         {/* Instant first-paint cockpit photograph */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/images/hero-cockpit.jpg"
+          src={media.poster}
           alt=""
           fetchPriority="high"
           decoding="async"
@@ -192,28 +247,35 @@ export function CabinHeroStage() {
         {/* True looping POV driving video */}
         {!videoFailed && (
           <video
+            key={media.video}
             ref={videoRef}
             autoPlay
             muted
             loop
             playsInline
             preload="auto"
-            poster="/images/hero-cockpit.jpg"
+            poster={media.poster}
             onCanPlay={() => setVideoReady(true)}
+            onLoadedData={() => setVideoReady(true)}
+            onPlaying={() => setVideoReady(true)}
             onError={() => setVideoFailed(true)}
             className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-500 ${
               videoReady ? 'opacity-100' : 'opacity-0'
             }`}
           >
-            <source src="/videos/hero-drive.mp4" type="video/mp4" />
+            <source src={media.video} type="video/mp4" />
           </video>
         )}
       </div>
 
-      {/* Subtle top scrim for crisp navigation legibility */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#0B1220]/75 via-[#0B1220]/30 to-transparent" />
-      {/* Subtle lower-left horizon scrim for guaranteed WCAG AA headline contrast */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B1220] via-[#0B1220]/45 to-transparent" />
+      {/* Light theme keeps the footage vivid and only lays pearl where text sits;
+          dark theme keeps the original midnight scrims. */}
+      {/* Top band: navigation legibility */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-background/90 via-background/45 to-transparent dark:h-36 dark:from-[#0B1220]/75 dark:via-[#0B1220]/30" />
+      {/* Desktop: soft pearl fade behind the headline column */}
+      <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-background/75 via-background/25 to-transparent lg:block dark:hidden" />
+      {/* Lower horizon: headline contrast (WCAG AA in both themes) */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background from-[6%] via-background/70 via-[34%] to-transparent to-[68%] dark:from-[#0B1220] dark:from-0% dark:via-[#0B1220]/45 dark:via-50% dark:to-100%" />
     </div>
   );
 }

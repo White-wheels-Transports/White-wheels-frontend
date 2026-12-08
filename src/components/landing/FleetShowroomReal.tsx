@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { WhiteWheelsLogo } from '@/components/brand/WhiteWheelsLogo';
 import { FLEET, type VehicleType } from '@/types/booking';
 import { useBookingStore } from '@/store/booking';
+import { VehicleLivery } from './VehicleLivery';
 
 type ViewMode = 'exterior' | 'cabin';
 
@@ -37,6 +37,7 @@ export function FleetShowroomReal() {
   const [flippedAngle, setFlippedAngle] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const sheenRef = useRef<HTMLDivElement>(null);
   /** Starts the animation loop if it is idle (set by the effect below). */
@@ -139,6 +140,16 @@ export function FleetShowroomReal() {
   useEffect(() => {
     wakeRef.current();
   }, [flippedAngle]);
+
+  // Phones show the vehicle tabs as one swipeable row: keep the active tab in
+  // view (scrolls the row only, never the page) when the slider switches vehicle.
+  useEffect(() => {
+    const row = tabsRef.current;
+    const tab = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!row || !tab || row.scrollWidth <= row.clientWidth) return;
+    const left = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+    row.scrollTo({ left, behavior: 'smooth' });
+  }, [selectedVehicle]);
 
   const handleGroupSizeChange = (size: number) => {
     setGroupSize(size);
@@ -256,9 +267,10 @@ export function FleetShowroomReal() {
       {/* Connected Segmented Vehicle Tabs + Exterior/Cabin View Switch */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div
+          ref={tabsRef}
           role="tablist"
           aria-label="Select vehicle"
-          className="inline-flex flex-wrap rounded-xl border border-border bg-surface p-1"
+          className="scrollbar-hidden relative -mx-6 flex max-w-[100vw] snap-x gap-1 overflow-x-auto border-y border-border bg-surface p-1 px-6 sm:mx-0 sm:inline-flex sm:max-w-full sm:flex-wrap sm:rounded-xl sm:border sm:px-1"
         >
           {FLEET.map((vehicle) => {
             const active = selectedVehicle === vehicle.type;
@@ -269,7 +281,7 @@ export function FleetShowroomReal() {
                 aria-selected={active}
                 type="button"
                 onClick={() => handleSelectVehicle(vehicle.type)}
-                className={`rounded-lg px-4 py-2.5 text-sm font-medium transition-colors duration-200 ${
+                className={`shrink-0 snap-start whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-colors duration-200 ${
                   active
                     ? 'bg-gold text-[#0B1220]'
                     : 'text-gray-400 hover:text-white'
@@ -324,13 +336,13 @@ export function FleetShowroomReal() {
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
               onPointerLeave={handlePointerLeave}
-              className={`group relative aspect-[16/9] w-full select-none overflow-hidden rounded-2xl border border-border bg-[#0B1220] ${
+              className={`group relative aspect-[16/9] w-full touch-pan-y select-none overflow-hidden rounded-2xl border border-border bg-[#0B1220] ${
                 isDragging ? 'cursor-grabbing' : 'cursor-grab'
               }`}
             >
               <div
                 ref={cardRef}
-                className="h-full w-full will-change-transform"
+                className="relative h-full w-full will-change-transform"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -342,6 +354,8 @@ export function FleetShowroomReal() {
                   draggable={false}
                   className="h-full w-full object-cover"
                 />
+                {/* White Wheels livery on the vehicle body (moves and flips with the photo) */}
+                <VehicleLivery vehicle={selectedVehicle} flipped={flippedAngle} />
               </div>
 
               {/* Dynamic studio light sheen following drag/pointer */}
@@ -351,17 +365,9 @@ export function FleetShowroomReal() {
                 aria-hidden="true"
               />
 
-              {/* White Wheels fleet badge: every vehicle is company-owned */}
-              <div className="pointer-events-none absolute left-4 top-4 inline-flex items-center rounded-full border border-[#F8FAFC]/15 bg-[#0B1220]/70 py-1.5 pl-2 pr-3 backdrop-blur-sm">
-                <WhiteWheelsLogo
-                  className="h-5 w-5"
-                  showWordmark
-                  wordmarkClassName="text-xs font-semibold tracking-wide text-[#F8FAFC]"
-                />
-              </div>
-
-              <p className="pointer-events-none absolute bottom-4 left-5 text-sm text-[#E2E8F0]/80">
-                Drag left or right to rotate vehicle view
+              <p className="pointer-events-none absolute bottom-2.5 left-3 rounded-full bg-[#0B1220]/55 px-2.5 py-1 text-[11px] text-[#E2E8F0] backdrop-blur-sm sm:bottom-4 sm:left-5 sm:bg-transparent sm:p-0 sm:text-sm sm:text-[#E2E8F0]/80 sm:backdrop-blur-none">
+                <span className="sm:hidden">Swipe to rotate</span>
+                <span className="hidden sm:inline">Drag left or right to rotate vehicle view</span>
               </p>
             </div>
           ) : (

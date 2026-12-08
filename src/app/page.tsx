@@ -49,11 +49,12 @@ export default function LandingPage() {
   const currentEscrow =
     ESCROW_STAGES.find((s) => s.id === activeEscrowStage) ?? ESCROW_STAGES[0];
 
-  // Header links stay crisp pearl-white over the dark cockpit hero at y=0,
-  // then switch to theme-aware foreground (deep navy in light mode, pearl white in dark mode) once scrolled.
+  // Over the hero the header follows the hero's theme treatment (navy ink on the
+  // light daylight drive, pearl on the night drive); once scrolled it uses the
+  // regular theme foreground.
   const navTextClass = scrolled
     ? 'text-gray-300 hover:text-white'
-    : 'text-[#E2E8F0] hover:text-[#FFFFFF]';
+    : 'text-[#1E293B] hover:text-[#0F172A] dark:text-[#E2E8F0] dark:hover:text-[#FFFFFF]';
 
   return (
     <div className="min-h-screen bg-background text-white">
@@ -71,7 +72,7 @@ export default function LandingPage() {
               className="h-9 w-9"
               showWordmark
               wordmarkClassName={`text-xl font-bold tracking-tight ${
-                scrolled ? 'text-white' : 'text-[#F8FAFC]'
+                scrolled ? 'text-white' : 'text-[#0F172A] dark:text-[#F8FAFC]'
               }`}
             />
           </Link>
@@ -137,7 +138,7 @@ export default function LandingPage() {
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               className={`inline-flex items-center justify-center rounded-lg p-2 transition-colors duration-200 ${
-                scrolled ? 'text-white' : 'text-[#F8FAFC]'
+                scrolled ? 'text-white' : 'text-[#0F172A] dark:text-[#F8FAFC]'
               }`}
             >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -208,11 +209,11 @@ export default function LandingPage() {
 
         <div className="pointer-events-none relative z-10 mx-auto w-full max-w-7xl px-6 lg:px-10">
           <div className="max-w-4xl space-y-6">
-            <h1 className="font-display text-[clamp(3rem,7.2vw,6.25rem)] font-bold leading-[0.94] tracking-[-0.04em] text-[#F8FAFC]">
+            <h1 className="font-display text-[clamp(3rem,7.2vw,6.25rem)] font-bold leading-[0.94] tracking-[-0.04em] text-[#0F172A] dark:text-[#F8FAFC]">
               Step inside. Ride together.
             </h1>
 
-            <p className="max-w-xl text-base leading-relaxed text-[#E2E8F0] sm:text-lg">
+            <p className="max-w-xl text-base leading-relaxed text-[#334155] dark:text-[#E2E8F0] sm:text-lg">
               Private company-owned vehicles for group travel and escrow-protected parcel
               delivery across Southwest Nigeria.
             </p>
