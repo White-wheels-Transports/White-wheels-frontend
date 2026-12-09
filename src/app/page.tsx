@@ -9,34 +9,36 @@ import { CabinHeroStage } from '@/components/landing/CabinHeroStage';
 import { FleetShowroomReal } from '@/components/landing/FleetShowroomReal';
 import { useAuthStore } from '@/store/auth';
 
-const ESCROW_STAGES = [
+// Courier is in early access: requests are stored, but pricing, payment and
+// dispatch are not built yet. Keep this copy to what the service does today.
+const COURIER_STAGES = [
   {
-    id: 'escrow',
-    label: 'Funds held in escrow',
-    title: 'Payment stays protected before pickup',
+    id: 'request',
+    label: 'Request a pickup',
+    title: 'Send us your parcel details',
     detail:
-      'Your full courier fare is captured into escrow when you book. Neither rider nor sender can trigger an unearned payout or refund.',
+      'Enter the pickup address, the drop-off address and who receives the parcel. Your request is saved to your account straight away.',
   },
   {
-    id: 'code',
-    label: 'Private delivery code',
-    title: 'Recipient confirms handoff in person',
+    id: 'track',
+    label: 'Track your requests',
+    title: 'Every request in one place',
     detail:
-      'A confidential code is generated at booking and shown only to you. Entering the code at drop-off marks delivery complete and releases rider funds.',
+      'All your courier requests are listed in your dashboard with their current status.',
   },
   {
-    id: 'evidence',
-    label: 'GPS and photo fallback',
-    title: 'Verified resolution if a dispute arises',
+    id: 'pricing',
+    label: 'Pricing and payment',
+    title: 'Online pricing is coming next',
     detail:
-      'If a code is withheld, the rider submits a timestamped drop-off photo and arrival GPS log. Undisputed deliveries auto-release after two hours.',
+      'Courier is in early access. Online pricing and payment for parcels are still being added, and you are not charged for a courier request until they go live.',
   },
 ] as const;
 
 export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeEscrowStage, setActiveEscrowStage] = useState<string>('escrow');
+  const [activeCourierStage, setActiveCourierStage] = useState<string>('request');
   const { isAuthenticated } = useAuthStore();
 
   useEffect(() => {
@@ -46,8 +48,8 @@ export default function LandingPage() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const currentEscrow =
-    ESCROW_STAGES.find((s) => s.id === activeEscrowStage) ?? ESCROW_STAGES[0];
+  const currentCourier =
+    COURIER_STAGES.find((s) => s.id === activeCourierStage) ?? COURIER_STAGES[0];
 
   // Over the hero the header follows the hero's theme treatment (navy ink on the
   // light daylight drive, pearl on the night drive); once scrolled it uses the
@@ -94,7 +96,7 @@ export default function LandingPage() {
               href="#courier"
               className={`text-sm font-medium transition-colors duration-200 ${navTextClass}`}
             >
-              Escrow courier
+              Courier
             </a>
             <Link
               href="/contact"
@@ -169,7 +171,7 @@ export default function LandingPage() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="text-base font-medium text-white"
               >
-                Escrow courier
+                Courier
               </a>
               <Link
                 href="/contact"
@@ -216,7 +218,7 @@ export default function LandingPage() {
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[#E2E8F0] sm:text-lg">
-              Private company-owned vehicles for group travel and escrow-protected parcel
+              Private company-owned vehicles for group travel and door-to-door parcel
               delivery across Southwest Nigeria.
             </p>
 
@@ -283,21 +285,21 @@ export default function LandingPage() {
 
               <div className="py-8">
                 <h3 className="font-display text-xl font-semibold text-white">
-                  Clear one-way and round-trip payment terms
+                  Clear payment terms
                 </h3>
                 <p className="mt-2 max-w-[65ch] text-base leading-relaxed text-gray-300">
-                  One-way trips settle in full before boarding. Multi-day round trips split
-                  cleanly into 50% upfront before pickup and 50% after pickup.
+                  Pay in full when you book, or, when your pickup is far enough away, pay a
+                  deposit now and the balance before pickup.
                 </p>
               </div>
 
               <div className="pt-8">
                 <h3 className="font-display text-xl font-semibold text-white">
-                  Redundant Nigerian payment gateways
+                  Trusted Nigerian payment gateways
                 </h3>
                 <p className="mt-2 max-w-[65ch] text-base leading-relaxed text-gray-300">
-                  Checkout runs across Flutterwave, Monnify, and Paystack in parallel so bank
-                  downtime never delays your departure.
+                  Checkout runs through Paystack and Monnify. If one gateway is unavailable,
+                  your payment is routed through the other.
                 </p>
               </div>
             </div>
@@ -306,18 +308,18 @@ export default function LandingPage() {
       </section>
 
       {/* =========================================================
-          SECTION 4: ESCROW-PROTECTED COURIER WORKFLOW
+          SECTION 4: COURIER (EARLY ACCESS)
          ========================================================= */}
       <section id="courier" className="border-t border-border bg-background py-24 sm:py-32">
         <div className="mx-auto max-w-7xl px-6 lg:px-10">
           <div className="grid gap-14 lg:grid-cols-12 lg:items-start">
             <div className="space-y-6 lg:col-span-5">
               <h2 className="font-display text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
-                Send parcels with built-in escrow protection
+                Door-to-door parcel delivery, now in early access
               </h2>
               <p className="text-base leading-relaxed text-gray-300">
-                Riders meet you at your home or office for both pickup and handoff, with every
-                naira protected until confirmed delivery.
+                Send us your parcel request today. Online pricing and payment for courier
+                are being added next.
               </p>
 
               <div className="pt-2">
@@ -325,28 +327,28 @@ export default function LandingPage() {
                   href={isAuthenticated ? '/courier' : '/signup'}
                   className="inline-flex items-center gap-3 rounded-xl bg-gold px-6 py-3.5 text-base font-semibold text-[#0B1220] transition-colors duration-200 hover:bg-[#ffbe3d]"
                 >
-                  <span>Schedule a courier pickup</span>
+                  <span>Request a courier pickup</span>
                   <ArrowRight className="h-5 w-5" aria-hidden="true" />
                 </Link>
               </div>
             </div>
 
-            {/* Interactive Segmented Escrow Explorer */}
+            {/* Interactive courier steps */}
             <div className="space-y-8 lg:col-span-7">
               <div
                 role="tablist"
-                aria-label="Escrow protection stages"
+                aria-label="How courier works today"
                 className="flex flex-wrap border-b border-border"
               >
-                {ESCROW_STAGES.map((stage) => {
-                  const selected = stage.id === activeEscrowStage;
+                {COURIER_STAGES.map((stage) => {
+                  const selected = stage.id === activeCourierStage;
                   return (
                     <button
                       key={stage.id}
                       role="tab"
                       aria-selected={selected}
                       type="button"
-                      onClick={() => setActiveEscrowStage(stage.id)}
+                      onClick={() => setActiveCourierStage(stage.id)}
                       className={`-mb-px border-b-2 px-4 py-3.5 text-sm font-medium transition-colors duration-200 ${
                         selected
                           ? 'border-gold text-gold'
@@ -361,10 +363,10 @@ export default function LandingPage() {
 
               <div className="space-y-4 py-2">
                 <h3 className="font-display text-2xl font-semibold text-white">
-                  {currentEscrow.title}
+                  {currentCourier.title}
                 </h3>
                 <p className="max-w-[65ch] text-base leading-relaxed text-gray-300">
-                  {currentEscrow.detail}
+                  {currentCourier.detail}
                 </p>
               </div>
             </div>

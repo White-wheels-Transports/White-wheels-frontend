@@ -181,7 +181,7 @@ export default function ContactPage() {
                     className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-white focus:border-gold focus:outline-none"
                   >
                     <option value="group_booking">Group ride or charter</option>
-                    <option value="courier">Courier and escrow delivery</option>
+                    <option value="courier">Courier and parcel delivery</option>
                     <option value="corporate">Corporate fleet partnership</option>
                     <option value="support">Booking support or dispute</option>
                   </select>

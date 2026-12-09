@@ -1003,10 +1003,10 @@ export function FleetShowroom3D({ initialVehicle = 'car' }: FleetShowroom3DProps
           ) : (
             <div className="space-y-2 border-y border-white/10 py-6">
               <p className="text-sm font-medium text-white/90">
-                Escrow payment protection
+                Courier is in early access
               </p>
               <p className="text-sm leading-relaxed text-white/65">
-                Full payment is held until your recipient confirms handoff with a private delivery code.
+                Send us your parcel request today. Online pricing and payment are being added next.
               </p>
             </div>
           )}

@@ -68,7 +68,7 @@ export default function LoginPage() {
             Step inside. Ride together.
           </h2>
           <p className="text-[#CBD5E1] text-lg max-w-md">
-            Private company-owned fleet transport for groups and escrow-protected couriers across Southwest Nigeria.
+            Private company-owned fleet transport for groups and door-to-door courier across Southwest Nigeria.
           </p>
         </div>
         <div className="relative z-10 flex gap-8">
