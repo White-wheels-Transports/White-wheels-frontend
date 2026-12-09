@@ -259,10 +259,13 @@ export function CabinHeroStage() {
           readable while the drive stays visible. */}
       {/* Top band: navigation legibility */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#0B1220]/70 via-[#0B1220]/25 to-transparent" />
-      {/* Lower scrim behind the headline (navy, both themes; lighter in light mode) */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B1220]/75 via-[#0B1220]/25 via-45% to-transparent to-75% dark:from-[#0B1220] dark:via-[#0B1220]/45 dark:via-50% dark:to-100%" />
-      {/* Light: short blend into the pearl page below */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background to-transparent dark:hidden" />
+      {/* Dark: midnight horizon scrim, running into the dark page below */}
+      <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-[#0B1220] via-[#0B1220]/45 to-transparent dark:block" />
+      {/* Light: a navy band that peaks behind the headline and fades out both ways
+          (the copy sits higher in light mode, see page.tsx)... */}
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,transparent_0%,rgba(11,18,32,0.5)_14%,rgba(11,18,32,0.62)_30%,rgba(11,18,32,0.3)_52%,transparent_76%)] dark:hidden" />
+      {/* ...then the drive dissolves into the pearl page on an eased curve, below the copy */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-[linear-gradient(to_top,rgb(var(--bg))_0%,rgb(var(--bg)/0.94)_14%,rgb(var(--bg)/0.78)_30%,rgb(var(--bg)/0.52)_50%,rgb(var(--bg)/0.26)_70%,rgb(var(--bg)/0.08)_87%,transparent_100%)] sm:h-52 dark:hidden" />
     </div>
   );
 }

@@ -204,7 +204,7 @@ export default function LandingPage() {
       {/* =========================================================
           HERO: FULL-BLEED PHOTOREALISTIC IN-VEHICLE COCKPIT (y = 0)
          ========================================================= */}
-      <section className="relative flex min-h-[100dvh] w-full flex-col justify-end overflow-hidden pb-16 pt-28 sm:pb-24">
+      <section className="relative flex min-h-[100dvh] w-full flex-col justify-end overflow-hidden pb-36 pt-28 sm:pb-48 dark:pb-16 sm:dark:pb-24">
         <CabinHeroStage />
 
         <div className="pointer-events-none relative z-10 mx-auto w-full max-w-7xl px-6 lg:px-10">
@@ -236,7 +236,7 @@ export default function LandingPage() {
       {/* =========================================================
           SECTION 2: REAL FLEET SHOWROOM & CABIN SEAT CONFIGURATOR
          ========================================================= */}
-      <section id="fleet" className="border-t border-border bg-background py-24 sm:py-32">
+      <section id="fleet" className="bg-background py-24 sm:py-32 dark:border-t dark:border-border">
         <div className="mx-auto max-w-7xl px-6 lg:px-10">
           <div className="mb-14 max-w-2xl space-y-4">
             <h2 className="font-display text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
