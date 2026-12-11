@@ -14,6 +14,8 @@ interface Props {
   /** Draft: kept until this time without changes. */
   expiresAt: string | null;
   bookedByStaff: boolean;
+  /** Courier delivery: our team set the price; nothing is held while paying. */
+  courier?: boolean;
   /** Something changed and must be fixed first (see DraftIssues): no pay button. */
   blocked?: boolean;
   busy: boolean;
@@ -21,13 +23,15 @@ interface Props {
   onPay: (option: 'full' | 'balance') => void;
 }
 
-const STEPS = ['Trip details', 'Price', 'Payment', 'Confirmed'];
+const RIDE_STEPS = ['Trip details', 'Price', 'Payment', 'Confirmed'];
+const COURIER_STEPS = ['Request', 'Price', 'Payment', 'Confirmed'];
 
 /**
  * One clear "what's left" card: where the booking is, and the single next
  * action. A booking is only confirmed once payment is done.
  */
-export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueAt, expiresAt, bookedByStaff, blocked = false, busy, onGetPrice, onPay }: Props) {
+export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueAt, expiresAt, bookedByStaff, courier = false, blocked = false, busy, onGetPrice, onPay }: Props) {
+  const STEPS = courier ? COURIER_STEPS : RIDE_STEPS;
   const openChat = useChatStore((s) => s.openWidget);
   const naira = (kobo: number) => formatCurrency(kobo / 100);
   const due = balanceDueAt
@@ -54,8 +58,10 @@ export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueA
       }
       break;
     case 'pending_payment':
-      title = 'Next: finish your payment';
-      text = 'Your vehicles are held while you pay. If the payment page closed, start it again.';
+      title = courier ? 'Next: pay for your delivery' : 'Next: finish your payment';
+      text = courier
+        ? `Our team priced your parcel at ${naira(totalKobo)}. Pay to confirm and we'll arrange the pickup.`
+        : 'Your vehicles are held while you pay. If the payment page closed, start it again.';
       action = { label: `Pay ${naira(totalKobo)}`, icon: CreditCard, run: () => onPay('full') };
       break;
     case 'partially_paid':
@@ -65,7 +71,9 @@ export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueA
       break;
     case 'confirmed':
       title = 'You are all set';
-      text = 'Your booking is confirmed and paid. See you on pickup day.';
+      text = courier
+        ? "Your delivery is paid. We'll be in touch to arrange the pickup."
+        : 'Your booking is confirmed and paid. See you on pickup day.';
       break;
     case 'in_progress':
       title = 'Trip in progress';

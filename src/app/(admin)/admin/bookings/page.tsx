@@ -196,7 +196,7 @@ export default function AdminBookingsPage() {
         <form onSubmit={(event) => { event.preventDefault(); create.mutate(); }} className="grid gap-3 rounded-2xl border border-gold/20 bg-surface p-5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2 lg:col-span-4">
             <h2 className="font-bold text-white">Book a ride for a customer</h2>
-            <p className="mt-1 text-xs text-gray-500">Creates a draft. On the next screen, get a quote; the customer can then pay in their app, or you record a payment. No passenger limit applies to staff bookings.</p>
+            <p className="mt-1 text-xs text-gray-500">Creates a draft. On the next screen, get a quote; a customer with an account then pays in their app. Record a payment only for walk-in guests. No passenger limit applies to staff bookings.</p>
           </div>
           <div className="sm:col-span-2 lg:col-span-4">
             <CustomerPicker value={bookFor} onChange={setBookFor} />

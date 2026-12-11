@@ -10,9 +10,18 @@ export interface CourierRequest {
   sizeCategory: ParcelSize;
   recipientName: string;
   recipientPhone: string;
-  status: 'submitted' | 'cancelled';
-  /** Always null for now: courier pricing isn't live yet. */
+  status: 'submitted' | 'priced' | 'cancelled';
+  /** Set by our team; null until then. */
   priceKobo: number | null;
+  /** The booking the customer pays (created when staff set the price). */
+  payment: {
+    bookingId: string;
+    reference: string;
+    status: string;
+    paymentStatus: string;
+    totalKobo: number;
+    paidKobo: number;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -57,6 +66,12 @@ export async function listAdminCourierRequests(page = 1, limit = 20): Promise<{
     total: number;
     totalPages: number;
   };
+}
+
+/** Staff set (or, while unpaid, change) the price. The customer then pays in their app. */
+export async function setCourierPrice(id: string, amountKobo: number): Promise<CourierRequest> {
+  const { data } = await apiClient.post(`/api/v1/admin/courier-requests/${id}/price`, { amountKobo });
+  return data.data as CourierRequest;
 }
 
 /**

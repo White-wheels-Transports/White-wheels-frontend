@@ -139,6 +139,9 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
       ? ['completed', 'cancelled'] as const
       : ['cancelled'] as const;
   const canRecordOffline = !['cancelled', 'expired', 'completed'].includes(booking.status);
+  // Staff can book for anyone but never pay for an account holder: they pay in their app.
+  // Only walk-in guests (no account) pay at the desk.
+  const customerPaysInApp = Boolean(booking.organizerId);
 
   return (
     <section className="space-y-5 rounded-2xl border border-gold/20 bg-surface p-5 sm:p-6">
@@ -179,7 +182,18 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
         </form>
       )}
 
-      {canRecordOffline && (booking.status !== 'draft' || Boolean(detail.quote)) && (
+      {canRecordOffline && customerPaysInApp && (
+        <div className="flex items-start gap-2 border-t border-border pt-4">
+          <CreditCard size={15} className="mt-0.5 shrink-0 text-gold" />
+          <p className="text-xs leading-5 text-gray-400">
+            {detail.quote || booking.status !== 'draft'
+              ? `${booking.customer.name || 'The customer'} pays for this booking in their app. It shows up under their bookings with a pay button.`
+              : 'Generate a quote so the customer can pay for this booking in their app.'}
+          </p>
+        </div>
+      )}
+
+      {canRecordOffline && !customerPaysInApp && (booking.status !== 'draft' || Boolean(detail.quote)) && (
         <div className="border-t border-border pt-4">
           <div className="mb-3 flex items-center gap-2"><CreditCard size={15} className="text-gold" /><h3 className="text-sm font-semibold text-white">Record offline payment</h3></div>
           <form onSubmit={(event) => { event.preventDefault(); recordPayment.mutate(); }} className="grid gap-3 sm:grid-cols-2">

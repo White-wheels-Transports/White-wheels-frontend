@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import {
   MapPin,
   Package,
@@ -11,9 +13,76 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  Receipt,
 } from 'lucide-react';
-import { listAdminCourierRequests } from '@/lib/api/courier';
+import { listAdminCourierRequests, setCourierPrice, type AdminCourierRequest } from '@/lib/api/courier';
 import { extractApiError } from '@/lib/api/client';
+import { formatCurrency } from '@/lib/utils';
+
+/**
+ * Staff price the request; the customer pays in their app. Staff never take
+ * the payment themselves. The price can change until it is paid.
+ */
+function CourierPricing({ request }: { request: AdminCourierRequest }) {
+  const client = useQueryClient();
+  const pay = request.payment;
+  const unpaid = !pay || (pay.status === 'pending_payment' && pay.paidKobo === 0);
+  const [amount, setAmount] = useState(request.priceKobo ? String(request.priceKobo / 100) : '');
+  const save = useMutation({
+    mutationFn: () => {
+      const naira = Number(amount);
+      if (!Number.isFinite(naira) || naira < 1) throw new Error('Enter a price of at least ₦1');
+      return setCourierPrice(request.id, Math.round(naira * 100));
+    },
+    onSuccess: () => {
+      toast.success(pay ? 'Price updated' : 'Price set. The customer can now pay in their app.');
+      void client.invalidateQueries({ queryKey: ['admin-courier-requests'] });
+    },
+    onError: (error) => toast.error(extractApiError(error)),
+  });
+
+  if (request.status === 'cancelled') return null;
+  return (
+    <div className="rounded-xl border border-gold/20 bg-gold/5 p-4">
+      <div className="flex items-center gap-2">
+        <Receipt size={15} className="text-gold" />
+        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Price & payment</p>
+      </div>
+      {pay && (
+        <p className="mt-2 text-sm text-white">
+          {formatCurrency(pay.totalKobo / 100)}
+          <span className="text-gray-400"> · </span>
+          <Link href={`/admin/bookings/${pay.bookingId}`} className="capitalize text-gold hover:underline">
+            {pay.paidKobo >= pay.totalKobo ? 'paid' : pay.status.replaceAll('_', ' ')}
+          </Link>
+        </p>
+      )}
+      {unpaid ? (
+        <form onSubmit={(event) => { event.preventDefault(); save.mutate(); }} className="mt-3 flex gap-2">
+          <label className="sr-only" htmlFor={`price-${request.id}`}>Price in naira</label>
+          <input
+            id={`price-${request.id}`}
+            type="number"
+            min="1"
+            step="0.01"
+            required
+            inputMode="decimal"
+            placeholder="Price (₦)"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            className="min-w-0 flex-1 rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"
+          />
+          <button type="submit" disabled={save.isPending} className="shrink-0 rounded-lg bg-gold px-3 py-2 text-xs font-bold text-black disabled:opacity-50">
+            {save.isPending ? 'Saving…' : pay ? 'Update price' : 'Set price'}
+          </button>
+        </form>
+      ) : null}
+      <p className="mt-2 text-xs leading-5 text-gray-500">
+        {unpaid ? 'The customer pays this in their app. You can change the price until they pay.' : 'Payment has started, so the price is locked.'}
+      </p>
+    </div>
+  );
+}
 
 function formatDate(value: string) {
   const date = new Date(value);
@@ -40,7 +109,7 @@ export default function AdminCourierRequestsPage() {
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gold">Operations desk</p>
           <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">Courier requests</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">
-            Review customer and recipient contacts, parcel details, pickup and delivery addresses. Courier pricing and dispatch are not available yet.
+            Review each parcel and set its price. The customer then pays in their app; staff never take the payment. Dispatch is arranged once it&apos;s paid.
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-surface-raised/60 px-4 py-3">
@@ -57,9 +126,6 @@ export default function AdminCourierRequestsPage() {
               Showing {data?.items.length ?? 0} of {data?.total ?? 0}
             </p>
           </div>
-          <span className="rounded-full border border-gold/20 bg-gold/5 px-3 py-1 text-xs font-semibold text-gold">
-            Early access
-          </span>
         </div>
 
         {requests.isPending ? (
@@ -95,7 +161,9 @@ export default function AdminCourierRequestsPage() {
                       <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
                         request.status === 'submitted'
                           ? 'bg-blue-400/10 text-blue-300'
-                          : 'bg-gray-400/10 text-gray-400'
+                          : request.status === 'priced'
+                            ? 'bg-gold/10 text-gold'
+                            : 'bg-gray-400/10 text-gray-400'
                       }`}>
                         {request.status}
                       </span>
@@ -128,6 +196,7 @@ export default function AdminCourierRequestsPage() {
                   </div>
 
                   <div className="space-y-3">
+                    <CourierPricing key={`${request.id}-${request.priceKobo ?? 'none'}`} request={request} />
                     <div className="rounded-xl border border-border bg-surface-raised/40 p-4">
                       <div className="flex items-center gap-2">
                         <UserRound size={15} className="text-gold" />

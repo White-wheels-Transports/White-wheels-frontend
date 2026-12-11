@@ -204,8 +204,12 @@ export default function BookingDetailPage() {
   }
 
   const isDraft = booking.status === 'draft';
+  // Courier bookings are priced by our team (no quote, no vehicles) and paid in full.
+  const isCourier = booking.type === 'courier';
   const mayCancel = ['draft', 'pending_payment', 'partially_paid', 'confirmed'].includes(booking.status);
-  const canPay = ['draft', 'pending_payment', 'partially_paid'].includes(booking.status) && Boolean(booking.quote);
+  const canPay =
+    ['draft', 'pending_payment', 'partially_paid'].includes(booking.status) &&
+    (Boolean(booking.quote) || (isCourier && booking.totalAmount > 0));
   const stateLabel = (slug?: string | null) => states.data?.find((item) => item.slug === slug)?.name ?? slug ?? 'Not set';
 
   return (
@@ -243,6 +247,7 @@ export default function BookingDetailPage() {
         balanceDueAt={booking.balanceDueAt ?? null}
         expiresAt={booking.expiresAt ?? null}
         bookedByStaff={Boolean(booking.createdByStaff)}
+        courier={isCourier}
         busy={quote.isPending || payment.isPending}
         onGetPrice={() => quote.mutate()}
         onPay={(option) => payment.mutate(option)}
@@ -255,7 +260,13 @@ export default function BookingDetailPage() {
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><MapPin size={18} /></span>
               <div><h2 className="font-bold text-white">Trip requirements</h2><p className="mt-1 text-xs text-gray-500">Pickup, destination and travel schedule</p></div>
             </div>
-            {isDraft ? (
+            {isCourier ? (
+              <div className="mt-5 space-y-3">
+                <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-emerald-400" />Pickup · {booking.pickupLocation || 'Not provided'}</p>
+                <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-gold" />Delivery · {booking.dropoffLocation || 'Not provided'}</p>
+                <Link href="/courier" className="inline-flex text-xs font-semibold text-gold hover:underline">Parcel and recipient details</Link>
+              </div>
+            ) : isDraft ? (
               <form onSubmit={(event) => { event.preventDefault(); update.mutate(); }} className="mt-5 grid gap-3 sm:grid-cols-2">
                 <label className="text-xs text-gray-400">Pickup state<select required value={form.originState} onChange={(event) => setForm((value) => ({ ...value, originState: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white"><option value="">Select state</option>{states.data?.filter((item) => item.canBeOrigin).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
                 <label className="text-xs text-gray-400">Destination state<select required value={form.destinationState} onChange={(event) => setForm((value) => ({ ...value, destinationState: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white"><option value="">Select state</option>{states.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
@@ -296,7 +307,7 @@ export default function BookingDetailPage() {
 
           <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
-              <div><h2 className="font-bold text-white">Locked quote</h2><p className="mt-1 text-xs text-gray-500">Current pricing and booking terms</p></div>
+              <div><h2 className="font-bold text-white">{isCourier ? 'Price' : 'Locked quote'}</h2><p className="mt-1 text-xs text-gray-500">{isCourier ? 'Set by our team for this delivery' : 'Current pricing and booking terms'}</p></div>
               {isDraft && <button type="button" onClick={() => quote.mutate()} disabled={quote.isPending} className="rounded-lg bg-gold px-4 py-2 text-xs font-bold text-black disabled:opacity-50">{quote.isPending ? 'Calculating…' : booking.quote ? 'Refresh quote' : 'Get quote'}</button>}
             </div>
             {booking.quote ? (
@@ -305,13 +316,15 @@ export default function BookingDetailPage() {
                 <div className="flex justify-between border-t border-border pt-4 font-bold text-white"><span>Total</span><span>{formatCurrency(booking.quote.totalKobo / 100)}</span></div>
                 {booking.quote.lockedUntil && <p className="mt-2 text-xs text-gray-500">Price held until {formatDate(booking.quote.lockedUntil)}</p>}
               </>
+            ) : isCourier ? (
+              <div className="mt-4 flex justify-between border-t border-border pt-4 font-bold text-white"><span>Delivery</span><span>{formatCurrency(booking.totalAmount / 100)}</span></div>
             ) : (
               <div className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-gray-500">{isDraft ? 'Complete your route and schedule, then request a quote.' : 'No quote is attached to this booking.'}</div>
             )}
             {canPay && (
               <div className="mt-5 grid gap-2 sm:grid-cols-3">
                 <button type="button" onClick={() => payment.mutate('full')} disabled={payment.isPending} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gold px-3 py-3 text-sm font-bold text-black disabled:opacity-50"><CreditCard size={15} />Pay in full</button>
-                <button type="button" onClick={() => payment.mutate('half')} disabled={payment.isPending} className="rounded-xl border border-border px-3 py-3 text-sm font-semibold text-white disabled:opacity-50">Pay deposit</button>
+                {!isCourier && booking.status !== 'partially_paid' && <button type="button" onClick={() => payment.mutate('half')} disabled={payment.isPending} className="rounded-xl border border-border px-3 py-3 text-sm font-semibold text-white disabled:opacity-50">Pay deposit</button>}
                 {booking.status === 'partially_paid' && <button type="button" onClick={() => payment.mutate('balance')} disabled={payment.isPending} className="rounded-xl border border-border px-3 py-3 text-sm font-semibold text-white disabled:opacity-50">Pay balance</button>}
               </div>
             )}
@@ -356,8 +369,8 @@ export default function BookingDetailPage() {
           <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
             <h2 className="font-bold text-white">Manage this booking</h2>
             <div className="mt-4 flex flex-wrap gap-2">
-              {booking.status === 'pending_payment' && <button type="button" onClick={() => reopen.mutate()} disabled={reopen.isPending} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white"><RotateCcw size={13} /> Reopen draft</button>}
-              {booking.status !== 'draft' && <button type="button" onClick={() => rebook.mutate()} disabled={rebook.isPending} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white"><ExternalLink size={13} /> Book this trip again</button>}
+              {booking.status === 'pending_payment' && !isCourier && <button type="button" onClick={() => reopen.mutate()} disabled={reopen.isPending} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white"><RotateCcw size={13} /> Reopen draft</button>}
+              {booking.status !== 'draft' && !isCourier && <button type="button" onClick={() => rebook.mutate()} disabled={rebook.isPending} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white"><ExternalLink size={13} /> Book this trip again</button>}
               {mayCancel && <button type="button" onClick={() => { setShowRefund(false); preview.mutate(); }} disabled={preview.isPending} className="rounded-lg border border-red-400/20 px-3 py-2 text-xs font-semibold text-red-200">{preview.isPending ? 'Checking refund…' : 'Cancel booking'}</button>}
             </div>
             {showRefund && preview.data && (

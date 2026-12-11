@@ -136,6 +136,9 @@ export interface AdminBookingDetail {
     estimatedCost: number | null;
     estimatedMarginPercent: number | null;
     belowTargetMargin: boolean;
+    /** The customer account it belongs to; null for a walk-in guest. */
+    organizerId: string | null;
+    createdByStaff: boolean;
     cancellationReason: string | null;
     createdAt: string;
     statusHistory: { from: string | null; to: string; at: string; actorId: string | null; reason: string | null }[];
@@ -203,7 +206,7 @@ export interface CreateBookingDto {
   dropoffLocation: string;
   pickupDate: string;
   returnDate?: string | null;
-  pickupMode?: 'one_way' | 'round_trip_wait' | 'drop_and_return_later';
+  pickupMode?: 'driver_picks_up' | 'meet_at_location';
   groupSize: number;
   passengerCountConfirmed: boolean;
   participants?: Omit<Participant, 'id'>[];

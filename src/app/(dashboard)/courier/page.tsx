@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Clock, MapPin, Package, Send } from 'lucide-react';
+import { CreditCard, MapPin, Package, Receipt, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -11,8 +12,39 @@ import {
   createCourierRequest,
   listCourierRequests,
   toE164,
+  type CourierRequest,
   type ParcelSize,
 } from '@/lib/api/courier';
+import { formatCurrency } from '@/lib/utils';
+
+/** Where a request stands, and the one thing the customer can do next. */
+function RequestState({ request }: { request: CourierRequest }) {
+  const pay = request.payment;
+  if (request.status === 'cancelled') return <span className="text-xs text-white/50">Cancelled</span>;
+  if (!pay) return <span className="text-xs text-white/50">Waiting for our team to price it</span>;
+  const naira = formatCurrency(pay.totalKobo / 100);
+  if (pay.status === 'pending_payment' || pay.status === 'partially_paid') {
+    return (
+      <Link
+        href={`/bookings/${pay.bookingId}`}
+        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-gold px-3 py-2 text-xs font-bold text-black transition-transform active:scale-[0.98]"
+      >
+        <CreditCard size={14} /> Pay {formatCurrency((pay.totalKobo - pay.paidKobo) / 100)}
+      </Link>
+    );
+  }
+  const label =
+    pay.status === 'confirmed' || pay.status === 'in_progress' || pay.status === 'completed'
+      ? `Paid ${naira}`
+      : pay.status === 'cancelled'
+        ? 'Cancelled'
+        : pay.status.replaceAll('_', ' ');
+  return (
+    <Link href={`/bookings/${pay.bookingId}`} className="text-xs font-semibold capitalize text-gold hover:underline">
+      {label}
+    </Link>
+  );
+}
 
 const SIZES: { id: ParcelSize; label: string; desc: string }[] = [
   { id: 'small', label: 'Small', desc: 'Envelopes, keys, docs' },
@@ -46,7 +78,7 @@ export default function CourierPage() {
   const submit = useMutation({
     mutationFn: createCourierRequest,
     onSuccess: () => {
-      toast.success("Request received. We'll add pricing and payment for it soon.");
+      toast.success("Request received. We'll price it shortly, then you can pay here.");
       setForm(EMPTY_FORM);
       setSize('small');
       void queryClient.invalidateQueries({ queryKey: ['courier-requests'] });
@@ -136,15 +168,12 @@ export default function CourierPage() {
         <div className="space-y-6">
           {/* What happens now: an honest description of the service today */}
           <div className="rounded-2xl border border-gold/30 bg-gold/5 p-6">
-            <h3 className="font-semibold text-white">Early access</h3>
-            <p className="mt-3 text-sm leading-relaxed text-white/70">
-              Courier is new. You can send us your request today; online pricing and payment for parcels are
-              being added next.
-            </p>
-            <ol className="mt-4 space-y-3 border-t border-gold/20 pt-4 text-xs text-white/60">
+            <h3 className="font-semibold text-white">How it works</h3>
+            <ol className="mt-4 space-y-3 text-xs text-white/60">
               <li className="flex gap-2"><Send size={14} className="mt-0.5 shrink-0 text-gold" /> Submit the pickup, delivery and recipient details.</li>
-              <li className="flex gap-2"><Package size={14} className="mt-0.5 shrink-0 text-gold" /> Your request is saved and listed below.</li>
-              <li className="flex gap-2"><Clock size={14} className="mt-0.5 shrink-0 text-gold" /> Pricing and payment will appear here once they go live.</li>
+              <li className="flex gap-2"><Receipt size={14} className="mt-0.5 shrink-0 text-gold" /> Our team prices your parcel. The price shows below.</li>
+              <li className="flex gap-2"><CreditCard size={14} className="mt-0.5 shrink-0 text-gold" /> Tap Pay to pay securely. It also appears under My bookings.</li>
+              <li className="flex gap-2"><Package size={14} className="mt-0.5 shrink-0 text-gold" /> Once paid, we arrange the pickup.</li>
             </ol>
           </div>
 
@@ -178,9 +207,12 @@ export default function CourierPage() {
                     {r.goodsDescription} · {r.sizeCategory} · to {r.recipientName}
                   </p>
                 </div>
-                <span className="shrink-0 text-xs text-white/50">
-                  {new Date(r.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })} · Awaiting pricing
-                </span>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="text-xs text-white/40">
+                    {new Date(r.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
+                  </span>
+                  <RequestState request={r} />
+                </div>
               </li>
             ))}
           </ul>
