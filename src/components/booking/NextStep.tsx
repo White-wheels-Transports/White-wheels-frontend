@@ -1,9 +1,11 @@
 'use client';
 
-import { CheckCircle2, CircleDashed, CreditCard, Headset, Loader2, MessageCircle, Receipt } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Headset, Loader2, MessageCircle, Receipt } from 'lucide-react';
 import { cn, formatCurrency } from '@/lib/utils';
 import { useChatStore } from '@/store/chat';
 import type { TripStatus } from '@/types/booking';
+import type { PaymentChannel, PaymentOptions } from '@/lib/api/payments';
+import { PayPanel, type PayChoice } from '@/components/booking/PayPanel';
 
 interface Props {
   status: TripStatus;
@@ -18,9 +20,14 @@ interface Props {
   courier?: boolean;
   /** Something changed and must be fixed first (see DraftIssues): no pay button. */
   blocked?: boolean;
+  /** Payment methods (card / transfer / USSD) and deposit rules from the API. */
+  payOptions: PaymentOptions | undefined;
+  payOptionsLoading: boolean;
+  /** Pickup far enough away (and not courier) for a deposit. */
+  depositAllowed: boolean;
   busy: boolean;
   onGetPrice: () => void;
-  onPay: (option: 'full' | 'balance') => void;
+  onPay: (option: PayChoice, channel: PaymentChannel) => void;
 }
 
 const RIDE_STEPS = ['Trip details', 'Price', 'Payment', 'Confirmed'];
@@ -30,7 +37,7 @@ const COURIER_STEPS = ['Request', 'Price', 'Payment', 'Confirmed'];
  * One clear "what's left" card: where the booking is, and the single next
  * action. A booking is only confirmed once payment is done.
  */
-export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueAt, expiresAt, bookedByStaff, courier = false, blocked = false, busy, onGetPrice, onPay }: Props) {
+export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueAt, expiresAt, bookedByStaff, courier = false, blocked = false, payOptions, payOptionsLoading, depositAllowed, busy, onGetPrice, onPay }: Props) {
   const STEPS = courier ? COURIER_STEPS : RIDE_STEPS;
   const openChat = useChatStore((s) => s.openWidget);
   const naira = (kobo: number) => formatCurrency(kobo / 100);
@@ -44,30 +51,32 @@ export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueA
 
   let title: string;
   let text: string;
-  let action: { label: string; icon: typeof CreditCard; run: () => void } | null = null;
+  let getPrice = false;
+  /** Which payment the panel offers, or null when there is nothing to pay. */
+  let pay: 'start' | 'balance' | null = null;
   switch (status) {
     case 'draft':
       if (!hasQuote) {
         title = 'Next: get your price';
         text = 'Check the trip details below, then get the price. Nothing is reserved until you pay.';
-        action = { label: 'Get my price', icon: Receipt, run: onGetPrice };
+        getPrice = true;
       } else {
         title = 'Next: pay to confirm';
         text = `Your price is ${naira(totalKobo)}. The booking is confirmed once payment goes through.`;
-        action = { label: `Pay ${naira(totalKobo)}`, icon: CreditCard, run: () => onPay('full') };
+        pay = 'start';
       }
       break;
     case 'pending_payment':
       title = courier ? 'Next: pay for your delivery' : 'Next: finish your payment';
       text = courier
         ? `Our team priced your parcel at ${naira(totalKobo)}. Pay to confirm and we'll arrange the pickup.`
-        : 'Your vehicles are held while you pay. If the payment page closed, start it again.';
-      action = { label: `Pay ${naira(totalKobo)}`, icon: CreditCard, run: () => onPay('full') };
+        : 'Your vehicles are held while you pay. If the payment page closed, pay again below.';
+      pay = 'start';
       break;
     case 'partially_paid':
       title = 'Next: pay the balance';
       text = `${naira(balanceKobo)} is left to pay${due ? `, due by ${due}` : ''}. Your booking is held in the meantime.`;
-      action = { label: `Pay ${naira(balanceKobo)}`, icon: CreditCard, run: () => onPay('balance') };
+      pay = 'balance';
       break;
     case 'confirmed':
       title = 'You are all set';
@@ -90,7 +99,8 @@ export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueA
   if (blocked && status === 'draft') {
     title = 'Next: update your booking';
     text = 'Something changed since this draft was made. Fix the items above, then get your price.';
-    action = null;
+    getPrice = false;
+    pay = null;
   }
 
   return (
@@ -140,18 +150,32 @@ export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueA
             </p>
           )}
         </div>
-        {action && (
+        {getPrice && (
           <button
             type="button"
-            onClick={action.run}
+            onClick={onGetPrice}
             disabled={busy}
             className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-gold px-5 py-3.5 text-sm font-bold text-black transition-transform active:scale-[0.98] disabled:opacity-60 sm:w-auto"
           >
-            {busy ? <Loader2 size={16} className="animate-spin" /> : <action.icon size={16} />}
-            {action.label}
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Receipt size={16} />}
+            Get my price
           </button>
         )}
       </div>
+      {pay && (
+        <div className="mt-5">
+          <PayPanel
+            options={payOptions}
+            optionsLoading={payOptionsLoading}
+            mode={pay}
+            totalKobo={totalKobo}
+            balanceKobo={balanceKobo}
+            depositAllowed={depositAllowed}
+            busy={busy}
+            onPay={onPay}
+          />
+        </div>
+      )}
     </section>
   );
 }

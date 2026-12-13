@@ -140,14 +140,6 @@ export default function BookingsPage() {
                 ? 'You haven’t made a booking yet. Plan a trip and we’ll keep the details right here.'
                 : 'There are no bookings in this category right now.'}
             </p>
-            {filter === 'All' && (
-              <Link
-                href={ROUTES.NEW_BOOKING}
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gold px-5 py-2.5 text-sm font-bold text-black hover:bg-yellow-400"
-              >
-                <Car size={16} /> Book your first ride
-              </Link>
-            )}
           </div>
         ) : (
           <ul className="divide-y divide-border">

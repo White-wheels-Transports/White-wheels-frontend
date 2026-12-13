@@ -158,14 +158,9 @@ export default function DashboardPage() {
             ) : active.isError ? (
               <p className="mt-4 text-sm text-gray-400">{extractApiError(active.error)}</p>
             ) : (
-              <div className="mt-4">
-                <p className="text-sm leading-6 text-gray-400">
-                  Your upcoming bookings will appear here. Start planning your next journey when you&apos;re ready.
-                </p>
-                <Link href={ROUTES.NEW_BOOKING} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-gold hover:underline">
-                  Plan a trip <ChevronRight size={16} />
-                </Link>
-              </div>
+              <p className="mt-4 text-sm leading-6 text-gray-400">
+                Your upcoming bookings will appear here. Start planning your next journey when you&apos;re ready.
+              </p>
             )}
           </div>
         </div>
@@ -224,21 +219,15 @@ export default function DashboardPage() {
             </div>
             <h3 className="mt-4 font-bold text-white">Your journeys start here</h3>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-gray-400">
-              You haven&apos;t made a booking yet. Choose a ride and we&apos;ll keep the details right here.
+              You haven&apos;t made a booking yet. Once you do, we&apos;ll keep the details right here.
             </p>
-            <Link
-              href={ROUTES.NEW_BOOKING}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gold px-5 py-2.5 text-sm font-bold text-black hover:bg-yellow-400"
-            >
-              <Car size={16} /> Book your first ride
-            </Link>
           </div>
         ) : (
           <div className="divide-y divide-border">
             {recent.data.data.items.map((booking) => (
               <Link
                 key={booking.id}
-                href={ROUTES.BOOKINGS}
+                href={`/bookings/${booking.id}`}
                 className="group flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-raised/60 sm:flex-row sm:items-center sm:justify-between sm:px-6"
               >
                 <div className="flex min-w-0 items-start gap-3">

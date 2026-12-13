@@ -7,7 +7,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   CalendarDays,
-  CreditCard,
   ExternalLink,
   MapPin,
   RefreshCw,
@@ -22,12 +21,15 @@ import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { cancelBooking } from '@/lib/api/bookings';
 import { extractApiError } from '@/lib/api/client';
 import {
+  getPaymentOptions,
   listBookingPayments,
   previewBookingRefund,
   reopenBooking,
   startBookingPayment,
   verifyPayment,
+  type PaymentChannel,
 } from '@/lib/api/payments';
+import type { PayChoice } from '@/components/booking/PayPanel';
 import { listStates } from '@/lib/api/pricing';
 import { formatCurrency } from '@/lib/utils';
 import { fleetLabel } from '@/lib/fleet';
@@ -80,6 +82,13 @@ export default function BookingDetailPage() {
   });
   const states = useQuery({ queryKey: ['nigerian-states'], queryFn: listStates });
   const booking = bookingQuery.data;
+  // Card / transfer / USSD: only methods with a working provider are offered.
+  const payOptions = useQuery({
+    queryKey: ['payment-options'],
+    queryFn: getPaymentOptions,
+    enabled: ['draft', 'pending_payment', 'partially_paid'].includes(booking?.status ?? ''),
+    staleTime: 60_000,
+  });
   // Only active types are listed, so anything switched off drops out of the picker.
   const vehicleTypes = useQuery({
     queryKey: ['vehicle-types', 'public'],
@@ -146,7 +155,8 @@ export default function BookingDetailPage() {
     onError: (error) => toast.error(extractApiError(error)),
   });
   const payment = useMutation({
-    mutationFn: (option: 'full' | 'half' | 'balance') => startBookingPayment(id, option),
+    mutationFn: ({ option, channel }: { option: PayChoice; channel: PaymentChannel }) =>
+      startBookingPayment(id, option, channel),
     onSuccess: (result) => {
       refresh();
       if (result.payment.authorizationUrl) {
@@ -207,9 +217,13 @@ export default function BookingDetailPage() {
   // Courier bookings are priced by our team (no quote, no vehicles) and paid in full.
   const isCourier = booking.type === 'courier';
   const mayCancel = ['draft', 'pending_payment', 'partially_paid', 'confirmed'].includes(booking.status);
-  const canPay =
-    ['draft', 'pending_payment', 'partially_paid'].includes(booking.status) &&
-    (Boolean(booking.quote) || (isCourier && booking.totalAmount > 0));
+  // Same rule as the API: deposits need the pickup far enough away, and courier is paid in full.
+  const depositAllowed =
+    !isCourier &&
+    booking.amountPaid === 0 &&
+    Boolean(booking.pickupDate) &&
+    new Date(booking.pickupDate!).getTime() - Date.now() >
+      (payOptions.data?.balanceDueHoursBeforePickup ?? Infinity) * 3_600_000;
   const stateLabel = (slug?: string | null) => states.data?.find((item) => item.slug === slug)?.name ?? slug ?? 'Not set';
 
   return (
@@ -248,9 +262,12 @@ export default function BookingDetailPage() {
         expiresAt={booking.expiresAt ?? null}
         bookedByStaff={Boolean(booking.createdByStaff)}
         courier={isCourier}
+        payOptions={payOptions.data}
+        payOptionsLoading={payOptions.isPending}
+        depositAllowed={depositAllowed}
         busy={quote.isPending || payment.isPending}
         onGetPrice={() => quote.mutate()}
-        onPay={(option) => payment.mutate(option)}
+        onPay={(option, channel) => payment.mutate({ option, channel })}
       />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
@@ -305,11 +322,9 @@ export default function BookingDetailPage() {
             </article>
           )}
 
+          {/* Price breakdown only: getting the price and paying both live in the card at the top. */}
           <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-3">
-              <div><h2 className="font-bold text-white">{isCourier ? 'Price' : 'Locked quote'}</h2><p className="mt-1 text-xs text-gray-500">{isCourier ? 'Set by our team for this delivery' : 'Current pricing and booking terms'}</p></div>
-              {isDraft && <button type="button" onClick={() => quote.mutate()} disabled={quote.isPending} className="rounded-lg bg-gold px-4 py-2 text-xs font-bold text-black disabled:opacity-50">{quote.isPending ? 'Calculating…' : booking.quote ? 'Refresh quote' : 'Get quote'}</button>}
-            </div>
+            <div><h2 className="font-bold text-white">{isCourier ? 'Price' : 'Price breakdown'}</h2><p className="mt-1 text-xs text-gray-500">{isCourier ? 'Set by our team for this delivery' : 'What makes up your price'}</p></div>
             {booking.quote ? (
               <>
                 <ul className="mt-4 divide-y divide-border">{booking.quote.lineItems.map((item, index) => <li key={`${item.code}-${index}`} className="flex justify-between gap-3 py-3 text-sm"><span className="text-gray-400">{item.label}</span><span className="font-semibold text-white">{formatCurrency(item.amountKobo / 100)}</span></li>)}</ul>
@@ -319,16 +334,8 @@ export default function BookingDetailPage() {
             ) : isCourier ? (
               <div className="mt-4 flex justify-between border-t border-border pt-4 font-bold text-white"><span>Delivery</span><span>{formatCurrency(booking.totalAmount / 100)}</span></div>
             ) : (
-              <div className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-gray-500">{isDraft ? 'Complete your route and schedule, then request a quote.' : 'No quote is attached to this booking.'}</div>
+              <div className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-gray-500">{isDraft ? 'Your price shows here once you tap “Get my price” above. It checks availability too.' : 'No price is attached to this booking.'}</div>
             )}
-            {canPay && (
-              <div className="mt-5 grid gap-2 sm:grid-cols-3">
-                <button type="button" onClick={() => payment.mutate('full')} disabled={payment.isPending} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gold px-3 py-3 text-sm font-bold text-black disabled:opacity-50"><CreditCard size={15} />Pay in full</button>
-                {!isCourier && booking.status !== 'partially_paid' && <button type="button" onClick={() => payment.mutate('half')} disabled={payment.isPending} className="rounded-xl border border-border px-3 py-3 text-sm font-semibold text-white disabled:opacity-50">Pay deposit</button>}
-                {booking.status === 'partially_paid' && <button type="button" onClick={() => payment.mutate('balance')} disabled={payment.isPending} className="rounded-xl border border-border px-3 py-3 text-sm font-semibold text-white disabled:opacity-50">Pay balance</button>}
-              </div>
-            )}
-            {isDraft && !booking.quote && <p className="mt-3 text-xs leading-5 text-gray-500">A price estimate is not a reservation. The locked quote checks availability before payment.</p>}
           </article>
         </section>
 

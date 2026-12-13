@@ -19,7 +19,7 @@ interface SettingsEditorProps {
 
 const controlClass =
   'h-11 w-full rounded-lg border border-border bg-surface-dark px-3 text-sm text-white outline-none transition-colors focus:border-gold focus:ring-2 focus:ring-gold/20';
-const selectClass = `${controlClass} appearance-none pr-10`;
+const selectClass = controlClass;
 const providerOptions = [
   { value: 'paystack', label: 'Paystack' },
   { value: 'monnify', label: 'Monnify' },
@@ -267,12 +267,9 @@ function SelectField({
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-gray-200">{label}</label>
-      <div className="relative">
-        <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={selectClass}>
-          {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
-        <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
-      </div>
+      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={selectClass}>
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
     </div>
   );
 }

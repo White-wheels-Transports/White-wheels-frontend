@@ -37,10 +37,26 @@ export async function listBookingPayments(id: string): Promise<{ payments: Payme
   return data.data;
 }
 
+export type PaymentChannel = 'card' | 'bank_transfer' | 'ussd';
+
+export interface PaymentOptions {
+  defaultChannel: PaymentChannel;
+  /** `available`: at least one provider is set up for it (the backend falls back between them). */
+  channels: { channel: PaymentChannel; available: boolean }[];
+  halfPaymentAllowed: boolean;
+  depositPercent: number;
+  balanceDueHoursBeforePickup: number;
+}
+
+export async function getPaymentOptions(): Promise<PaymentOptions> {
+  const { data } = await apiClient.get<{ data: PaymentOptions }>('/api/v1/payments/options');
+  return data.data;
+}
+
 export async function startBookingPayment(
   id: string,
   option: 'full' | 'half' | 'balance',
-  channel?: 'card' | 'bank_transfer' | 'ussd',
+  channel?: PaymentChannel,
 ): Promise<{ payment: PaymentRecord; booking: Booking }> {
   const { data } = await apiClient.post<{ data: { payment: PaymentRecord; booking: Booking } }>(
     `/api/v1/bookings/${id}/payments`,

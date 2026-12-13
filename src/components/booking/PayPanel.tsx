@@ -1,0 +1,153 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { Building2, CreditCard, Hash, Loader2, Lock } from 'lucide-react';
+import { cn, formatCurrency } from '@/lib/utils';
+import type { PaymentChannel, PaymentOptions } from '@/lib/api/payments';
+
+export type PayChoice = 'full' | 'half' | 'balance';
+
+const METHODS: { channel: PaymentChannel; label: string; hint: string; icon: typeof CreditCard }[] = [
+  { channel: 'card', label: 'Card', hint: 'Visa, Mastercard, Verve', icon: CreditCard },
+  { channel: 'bank_transfer', label: 'Bank transfer', hint: 'Pay into a one-time account', icon: Building2 },
+  { channel: 'ussd', label: 'USSD', hint: 'Dial a code from your phone', icon: Hash },
+];
+
+interface Props {
+  options: PaymentOptions | undefined;
+  optionsLoading: boolean;
+  /** `balance`: only the rest is due. Otherwise the customer picks full or deposit. */
+  mode: 'start' | 'balance';
+  totalKobo: number;
+  balanceKobo: number;
+  /** Whether a deposit is allowed for this booking (setting, pickup far enough, not courier). */
+  depositAllowed: boolean;
+  busy: boolean;
+  onPay: (option: PayChoice, channel: PaymentChannel) => void;
+}
+
+/**
+ * The one place a customer pays: pick how (card, transfer, USSD) and how much
+ * (full or deposit), then Pay. The backend sends each method to the provider
+ * that is strongest at it and falls back to the other automatically.
+ */
+export function PayPanel({ options, optionsLoading, mode, totalKobo, balanceKobo, depositAllowed, busy, onPay }: Props) {
+  const available = useMemo(
+    () => METHODS.filter((m) => options?.channels.find((c) => c.channel === m.channel)?.available),
+    [options],
+  );
+  const [channel, setChannel] = useState<PaymentChannel | null>(null);
+  const [amount, setAmount] = useState<PayChoice>(mode === 'balance' ? 'balance' : 'full');
+
+  // Preselect the default method once options load (or if the chosen one disappears).
+  useEffect(() => {
+    if (!options) return;
+    if (channel && available.some((m) => m.channel === channel)) return;
+    const preferred = available.find((m) => m.channel === options.defaultChannel) ?? available[0];
+    setChannel(preferred?.channel ?? null);
+  }, [options, channel, available]);
+
+  const naira = (kobo: number) => formatCurrency(kobo / 100);
+  const depositKobo = options ? Math.round((totalKobo * options.depositPercent) / 100) : 0;
+  const payKobo = mode === 'balance' ? balanceKobo : amount === 'half' ? depositKobo : totalKobo;
+  const showDeposit = mode === 'start' && depositAllowed && Boolean(options?.halfPaymentAllowed);
+
+  if (optionsLoading) {
+    return <div className="h-40 animate-pulse rounded-2xl bg-surface/60" aria-label="Loading payment methods" />;
+  }
+  if (!available.length) {
+    return (
+      <p className="rounded-2xl border border-orange-300/30 bg-orange-300/5 p-4 text-sm text-orange-200">
+        Online payment is unavailable right now. Please try again shortly, or chat with us.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-border bg-surface/80 p-4 sm:p-5">
+      <fieldset>
+        <legend className="text-xs font-semibold uppercase tracking-wider text-gray-500">How do you want to pay?</legend>
+        <div className={cn('mt-2 grid gap-2', available.length === 3 ? 'sm:grid-cols-3' : available.length === 2 ? 'sm:grid-cols-2' : '')}>
+          {available.map(({ channel: value, label, hint, icon: Icon }) => {
+            const selected = channel === value;
+            return (
+              <label
+                key={value}
+                className={cn(
+                  'flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors',
+                  selected ? 'border-gold bg-gold/10' : 'border-border bg-surface-raised/50 hover:border-gold/40',
+                )}
+              >
+                <input
+                  type="radio"
+                  name="pay-method"
+                  value={value}
+                  checked={selected}
+                  onChange={() => setChannel(value)}
+                  className="sr-only"
+                />
+                <Icon size={18} className={cn('mt-0.5 shrink-0', selected ? 'text-gold' : 'text-gray-400')} aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-white">{label}</span>
+                  <span className="mt-0.5 block text-xs text-gray-500">{hint}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      {showDeposit && (
+        <fieldset>
+          <legend className="text-xs font-semibold uppercase tracking-wider text-gray-500">How much now?</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {([
+              { value: 'full', label: 'Pay in full', amount: totalKobo },
+              { value: 'half', label: `Pay ${options?.depositPercent}% deposit`, amount: depositKobo },
+            ] as const).map((item) => {
+              const selected = amount === item.value;
+              return (
+                <label
+                  key={item.value}
+                  className={cn(
+                    'flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition-colors',
+                    selected ? 'border-gold bg-gold/10' : 'border-border bg-surface-raised/50 hover:border-gold/40',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="pay-amount"
+                    value={item.value}
+                    checked={selected}
+                    onChange={() => setAmount(item.value)}
+                    className="sr-only"
+                  />
+                  <span className="text-sm font-semibold text-white">{item.label}</span>
+                  <span className="text-sm text-gray-300">{naira(item.amount)}</span>
+                </label>
+              );
+            })}
+          </div>
+          {amount === 'half' && (
+            <p className="mt-2 text-xs text-gray-500">
+              The rest is due {options?.balanceDueHoursBeforePickup} hours before pickup.
+            </p>
+          )}
+        </fieldset>
+      )}
+
+      <button
+        type="button"
+        onClick={() => channel && onPay(mode === 'balance' ? 'balance' : amount, channel)}
+        disabled={busy || !channel}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gold px-5 py-3.5 text-sm font-bold text-black transition-transform active:scale-[0.98] disabled:opacity-60"
+      >
+        {busy ? <Loader2 size={16} className="animate-spin" /> : <Lock size={15} />}
+        Pay {naira(payKobo)}
+      </button>
+      <p className="text-center text-[11px] text-gray-500">
+        You&apos;ll finish on a secure payment page, then come straight back here.
+      </p>
+    </div>
+  );
+}
