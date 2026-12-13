@@ -661,10 +661,48 @@ function RefundsEditor({ value, update }: { value: SettingsValue; update: (key: 
   const updateWindow = (index: number, key: string, next: number) => {
     update('windows', windows.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: next } : item));
   };
+  // null = the time windows decide; a number = one rate for every cancellation.
+  const flat = typeof value.flatRefundPercent === 'number' ? value.flatRefundPercent : null;
+  const [lastFlat, setLastFlat] = useState(flat ?? 50);
+  const useFlat = flat !== null;
+  const choiceClass = (selected: boolean) =>
+    `flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${selected ? 'border-gold bg-gold/10' : 'border-border bg-surface hover:border-gold/40'}`;
   return (
     <div className="space-y-4">
-      <Section title="Refund amounts by pickup time" description="When a refund is requested, the first matching rule in this list is used. Place the strictest time windows first.">
-        <div className="space-y-3">
+      <Section title="Refund rate" description="Choose whether the refund depends on how early the customer cancels, or is the same every time.">
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className={choiceClass(!useFlat)}>
+            <input type="radio" name="refund-mode" checked={!useFlat} onChange={() => update('flatRefundPercent', null)} className="mt-0.5 h-4 w-4 accent-gold" />
+            <span>
+              <span className="block text-sm font-medium text-white">Depends on when they cancel</span>
+              <span className="mt-1 block text-xs text-gray-400">Use the pickup-time rules below, e.g. 100% two days before, less closer to pickup.</span>
+            </span>
+          </label>
+          <label className={choiceClass(useFlat)}>
+            <input type="radio" name="refund-mode" checked={useFlat} onChange={() => update('flatRefundPercent', lastFlat)} className="mt-0.5 h-4 w-4 accent-gold" />
+            <span>
+              <span className="block text-sm font-medium text-white">Same rate for every cancellation</span>
+              <span className="mt-1 block text-xs text-gray-400">One percentage applies no matter how early or late the customer cancels.</span>
+            </span>
+          </label>
+        </div>
+        {useFlat && (
+          <div className="mt-4 max-w-xs">
+            <NumberField
+              label="Refund on every cancellation"
+              value={flat}
+              min={0}
+              max={100}
+              step={0.1}
+              unit="%"
+              onChange={(next) => { setLastFlat(next); update('flatRefundPercent', next); }}
+              help="Of what the customer paid. Charges listed as never refunded are still kept back."
+            />
+          </div>
+        )}
+      </Section>
+      <Section title="Refund amounts by pickup time" description={useFlat ? 'Not in use while a single refund rate is on. Your rules are kept for when you switch back.' : 'When a refund is requested, the first matching rule in this list is used. Place the strictest time windows first.'}>
+        <fieldset disabled={useFlat} className={`min-w-0 space-y-3 ${useFlat ? 'opacity-50' : ''}`}>
           {windows.map((window, index) => (
             <div key={`refund-${index}`} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
               <NumberField label="At least this many hours before pickup" value={asNumber(window.minHoursBeforePickup)} min={0} max={8760} step={0.5} unit="hours" onChange={(next) => updateWindow(index, 'minHoursBeforePickup', next)} />
@@ -677,7 +715,7 @@ function RefundsEditor({ value, update }: { value: SettingsValue; update: (key: 
             </div>
           ))}
           <button type="button" disabled={windows.length >= 20} onClick={() => update('windows', [...windows, { minHoursBeforePickup: 0, refundPercent: 0 }])} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-gray-200 hover:border-gold/40 hover:text-gold disabled:opacity-50"><Plus size={15} /> Add refund rule</button>
-        </div>
+        </fieldset>
       </Section>
       <Section title="Charges that are never refunded" description="These booking charges are excluded from the refund calculation.">
         <div className="flex flex-wrap gap-2">
