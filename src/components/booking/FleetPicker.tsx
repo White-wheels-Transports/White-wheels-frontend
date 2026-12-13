@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { AlertTriangle, Bus, Car, Check, Minus, Plus, Sparkles, Users } from 'lucide-react';
+import { AlertTriangle, Bus, BusFront, Car, Check, Minus, Plus, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { VehicleTypeSummary } from '@/lib/api/vehicle-types';
 import {
@@ -55,7 +55,7 @@ export function FleetPicker({ types, value, onChange, groupSize, compact = false
             onClick={() => onChange(suggestFleet(groupSize, types))}
             className="inline-flex items-center gap-1.5 rounded-lg border border-gold/30 bg-gold/5 px-3 py-1.5 text-xs font-semibold text-gold transition-colors hover:bg-gold/10"
           >
-            <Sparkles size={13} /> Suggest a fleet for {groupSize}
+            <BusFront size={14} aria-hidden="true" /> Suggest a fleet for {groupSize}
           </button>
         </div>
       )}
