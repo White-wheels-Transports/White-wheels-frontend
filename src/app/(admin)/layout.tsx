@@ -14,6 +14,7 @@ import {
   Menu,
   MessageCircle,
   Package,
+  ReceiptText,
   ShieldCheck,
   Settings2,
   UserRound,
@@ -30,12 +31,14 @@ import { BrandLogo } from '@/components/ui/BrandLogo';
 import { useQuery } from '@tanstack/react-query';
 import { ChatProvider } from '@/components/chat/ChatProvider';
 import { chatKeys, getUnread } from '@/lib/api/chat';
+import { listRefundsNeedingAttention, refundKeys } from '@/lib/api/refunds';
 
 const ADMIN_NAV = [
   { label: 'Overview', href: '/admin', icon: LayoutDashboard },
   { label: 'Booking requests', href: '/admin/bookings', icon: ClipboardList },
   { label: 'Messages', href: '/admin/chat', icon: MessageCircle },
   { label: 'Courier requests', href: '/admin/courier', icon: Package },
+  { label: 'Refunds', href: '/admin/refunds', icon: ReceiptText },
   { label: 'Fleet', href: '/admin/fleet', icon: CarFront },
   { label: 'Pricing', href: '/admin/pricing', icon: CircleDollarSign },
   { label: 'Settings', href: '/admin/settings', icon: Settings2 },
@@ -45,6 +48,7 @@ const ADMIN_NAV = [
 function pageTitle(pathname: string) {
   if (pathname.startsWith('/admin/chat')) return 'Customer messages';
   if (pathname.startsWith('/admin/courier')) return 'Courier requests';
+  if (pathname.startsWith('/admin/refunds')) return 'Refunds';
   if (pathname.startsWith('/admin/fleet')) return 'Fleet management';
   if (pathname.startsWith('/admin/pricing')) return 'Pricing & distances';
   if (pathname.startsWith('/admin/settings')) return 'Platform settings';
@@ -65,6 +69,7 @@ function AdminNavigation({
   onNavigate?: () => void;
 }) {
   const unread = useQuery({ queryKey: chatKeys.unread, queryFn: getUnread, staleTime: 30_000 });
+  const refunds = useQuery({ queryKey: refundKeys.attention, queryFn: listRefundsNeedingAttention, staleTime: 60_000, refetchInterval: 5 * 60_000 });
   return (
     <nav aria-label="Admin navigation" className={`scrollbar-hidden min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain py-5 ${collapsed ? 'px-2' : 'px-3'}`}>
       {!collapsed && <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">Workspace</p>}
@@ -82,7 +87,7 @@ function AdminNavigation({
             active={active}
             collapsed={collapsed}
             onNavigate={onNavigate}
-            badge={href === '/admin/chat' ? (unread.data?.unread ?? 0) : 0}
+            badge={href === '/admin/chat' ? (unread.data?.unread ?? 0) : href === '/admin/refunds' ? (refunds.data?.length ?? 0) : 0}
           />
         );
       })}

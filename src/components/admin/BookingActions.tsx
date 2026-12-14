@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CircleDollarSign, CreditCard, FileEdit, RefreshCw, ShieldAlert } from 'lucide-react';
+import { CircleDollarSign, CreditCard, FileEdit, ReceiptText, RefreshCw, ShieldAlert } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { FleetPicker } from '@/components/booking/FleetPicker';
@@ -11,7 +11,6 @@ import { fleetLines, selectionFromVehicles, toVehiclesInput, type FleetSelection
 import {
   adjustAdminBookingPrice,
   issueAdminRefund,
-  markRefundProcessed,
   quoteAdminBooking,
   recordOfflinePayment,
   updateAdminBooking,
@@ -20,6 +19,9 @@ import {
 import { extractApiError } from '@/lib/api/client';
 import { needsReturnDate, type AdminBookingDetail } from '@/types/booking';
 import { useAuthStore } from '@/store/auth';
+import { providerName } from '@/lib/api/refunds';
+import { formatCurrency } from '@/lib/utils';
+import { RefundActions, RefundStatusBadge } from './RefundActions';
 
 function localDateTime(value: string | null) {
   if (!value) return '';
@@ -127,11 +129,6 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
     onSuccess: onSuccess('Refund created'),
     onError,
   });
-  const processed = useMutation({
-    mutationFn: markRefundProcessed,
-    onSuccess: onSuccess('Refund marked as paid out'),
-    onError,
-  });
   const canChangeStatus = ['draft', 'pending_payment', 'partially_paid', 'confirmed', 'in_progress'].includes(booking.status);
   const statusOptions = booking.status === 'confirmed'
     ? ['in_progress', 'cancelled'] as const
@@ -228,14 +225,33 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
               <label className="text-xs text-gray-400">Reason<input required minLength={3} maxLength={500} value={refund.reason} onChange={(event) => setRefund({ ...refund, reason: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
               <button type="submit" disabled={issueRefund.isPending} className="rounded-lg border border-orange-300/30 px-3 py-2 text-xs font-semibold text-orange-200 disabled:opacity-50">{issueRefund.isPending ? 'Issuing…' : 'Issue refund'}</button>
             </form>
-            {detail.refunds.filter((item) => ['pending', 'pending_manual'].includes(item.status)).map((item) => (
-              <div key={item.id} className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
-                <span className="text-xs text-gray-400">{item.reference} · {item.status}</span>
-                <button type="button" onClick={() => processed.mutate(item.id)} disabled={processed.isPending} className="inline-flex items-center gap-1 text-xs font-semibold text-gold"><Check size={13} /> Mark processed</button>
-              </div>
-            ))}
           </div>
         </>
+      )}
+
+      {detail.refunds.length > 0 && (
+        <div className="border-t border-border pt-4">
+          <div className="mb-3 flex items-center gap-2"><ReceiptText size={15} className="text-gold" /><h3 className="text-sm font-semibold text-white">Refunds</h3></div>
+          <ul className="space-y-2">
+            {detail.refunds.map((item) => (
+              <li key={item.id} className="rounded-lg border border-border px-3 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-white">{formatCurrency(item.amountKobo / 100)}</span>
+                    <RefundStatusBadge refund={item} />
+                  </div>
+                  <span className="font-mono text-[11px] text-gray-500">{item.reference}</span>
+                </div>
+                <p className="mt-1 text-xs text-gray-400">
+                  Back through {providerName(item.provider)}
+                  {(() => { const paid = detail.payments.find((p) => p.id === item.paymentId); return paid ? ` to payment ${paid.reference}` : ''; })()}
+                  {' · '}{item.reason}
+                </p>
+                <div className="mt-2"><RefundActions refund={item} privileged={privileged} onChanged={refresh} /></div>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {!canRecordOffline && <p className="border-t border-border pt-4 text-xs leading-5 text-gray-500">This booking is closed; operational payment actions are unavailable.</p>}
