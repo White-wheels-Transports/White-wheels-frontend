@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import { cloudinaryUrl, listVehicleTypes, type VehicleTypeSummary } from '@/lib/api/vehicle-types';
 import { ROUTES } from '@/lib/constants';
-import { VehicleScene } from './VehicleScene';
+import type { VehicleType } from '@/types/booking';
+import { VehicleShot } from './VehicleShot';
 
 /* ─── Copy per vehicle (keyed by backend slug) ─────────────────── */
 
@@ -42,6 +43,17 @@ const FALLBACK_FLEET: VehicleTypeSummary[] = [
 
 const shapeFor = (v: VehicleTypeSummary): Shape =>
   PRESENTATION[v.slug]?.shape ?? (v.seatCapacity <= 6 ? 'sedan' : v.seatCapacity <= 14 ? 'van' : v.seatCapacity <= 18 ? 'highvan' : 'coach');
+
+const MODEL_FOR_SHAPE: Record<Shape, VehicleType> = {
+  sedan: 'car',
+  van: 'bus_hiace',
+  highvan: 'bus_hiace_18',
+  coach: 'bus_coaster',
+};
+
+/** The 3D model pictured on a card: by slug, else by body shape. */
+const modelFor = (v: VehicleTypeSummary, shape: Shape): VehicleType =>
+  (Object.values(MODEL_FOR_SHAPE) as string[]).includes(v.slug) ? (v.slug as VehicleType) : MODEL_FOR_SHAPE[shape];
 
 /* ─── Seat diagram: one dot per seat ───────────────────────────── */
 
@@ -90,7 +102,7 @@ function VehicleCard({ vehicle, index }: { vehicle: VehicleTypeSummary; index: n
         </div>
       ) : (
         <div className="relative h-44 overflow-hidden">
-          <VehicleScene kind={shape} />
+          <VehicleShot vehicle={modelFor(vehicle, shape)} fallback={shape} alt={vehicle.name} width={480} height={176} />
         </div>
       )}
 
@@ -141,7 +153,7 @@ function CourierCard() {
       className="group mt-5 grid overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-gold/40 md:grid-cols-[260px_minmax(0,1fr)_auto]"
     >
       <div className="relative h-40 overflow-hidden md:h-full md:min-h-[10rem]">
-        <VehicleScene kind="courier" />
+        <VehicleShot vehicle="bike" fallback="courier" alt="White Wheels courier bike" width={360} height={200} />
       </div>
       <div className="p-5">
         <div className="flex items-center gap-2">
