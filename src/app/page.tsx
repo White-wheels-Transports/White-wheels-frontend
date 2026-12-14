@@ -406,30 +406,6 @@ function Footer() {
           ))}
         </div>
       </div>
-      {/* CC BY 4.0 requires crediting the 3D model authors (see public/models/fleet/CREDITS.md) */}
-      <p className="max-w-6xl mx-auto mt-6 text-xs leading-relaxed text-gray-600">
-        Fleet pictures rendered from 3D models, restyled in White Wheels livery, adapted from Sketchfab under{' '}
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-300">
-          CC BY 4.0
-        </a>
-        :{' '}
-        <a href="https://sketchfab.com/3d-models/236a5a6e2fa6420fbdf641f4800cd544" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-300">
-          Toyota Camry 2020
-        </a>{' '}
-        by ItsDiyor,{' '}
-        <a href="https://sketchfab.com/3d-models/cddcf39773b84b62ac5f247d18eadda2" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-300">
-          Toyota Hiace L2H3 GLX 2020
-        </a>{' '}
-        by aeroux,{' '}
-        <a href="https://sketchfab.com/3d-models/b59e858adf6944ecba44bd4ce88acfa5" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-300">
-          Toyota Coaster 2017
-        </a>{' '}
-        by Emmetv96,{' '}
-        <a href="https://sketchfab.com/3d-models/4aabf2a85abd43f98fc4e5f2a5ae62f1" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-300">
-          delivery motorbike
-        </a>{' '}
-        by caitlin_pillay.
-      </p>
     </footer>
   );
 }
