@@ -33,6 +33,7 @@ import {
 } from '@/lib/api/pricing';
 import {
   getVehicleAvailability,
+  remainingForTrip,
   listVehicleTypes,
 } from '@/lib/api/vehicle-types';
 import { formatCurrency } from '@/lib/utils';
@@ -342,12 +343,18 @@ function Step4() {
           <ul className="mt-3 space-y-1.5 text-sm text-gray-300">
             {lines.map((line) => {
               const check = availabilityChecks[limitedLines.indexOf(line)];
-              const remaining = check?.data?.remaining;
+              const remaining = check?.data ? remainingForTrip(check.data) : null;
               return (
                 <li key={line.type.slug} className="flex justify-between gap-3">
                   <span className="text-gray-400">{line.quantity} × {line.type.name}</span>
                   <span className={check?.data && !check.data.available ? 'text-red-300' : ''}>
-                    {line.type.maxQuantity === null ? 'Available on request' : check?.data ? `${remaining} left on these dates` : 'Checking…'}
+                    {line.type.maxQuantity === null || (check?.data && remaining === null)
+                      ? 'Available on request'
+                      : remaining !== null
+                        ? `${remaining} left on these dates`
+                        : check?.isError
+                          ? 'To be confirmed'
+                          : 'Checking…'}
                   </span>
                 </li>
               );

@@ -45,10 +45,23 @@ export interface VehicleTypeInput {
   sortOrder?: number;
 }
 
+/** What GET /vehicle-types/:id/availability returns: a count per day, no overall count. */
 export interface VehicleAvailability {
   available: boolean;
-  remaining: number | null;
-  days: { date: string; available: boolean; remaining: number | null }[];
+  maxQuantity: number | null;
+  quantity: number;
+  days: { day: string; committed: number; remaining: number | null }[];
+}
+
+/**
+ * Vehicles free for the whole trip: the lowest daily count, since a vehicle
+ * must be free on every day. null when the type has no fleet limit.
+ */
+export function remainingForTrip(availability: VehicleAvailability): number | null {
+  const counts = availability.days
+    .map((day) => day.remaining)
+    .filter((count): count is number => typeof count === 'number');
+  return counts.length ? Math.min(...counts) : null;
 }
 
 export async function listVehicleTypes(): Promise<VehicleTypeSummary[]> {

@@ -245,6 +245,132 @@ export default function BookingDetailPage() {
           : `Pickup is within ${payOptions.data?.balanceDueHoursBeforePickup ?? 48} hours, so this booking is paid in full`;
   const stateLabel = (slug?: string | null) => states.data?.find((item) => item.slug === slug)?.name ?? slug ?? 'Not set';
 
+  const tripCard = (
+    <article id="draft-trip" className="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><MapPin size={18} /></span>
+        <div><h2 className="font-bold text-white">Trip requirements</h2><p className="mt-1 text-xs text-gray-500">Pickup, destination and travel schedule</p></div>
+      </div>
+      {isCourier ? (
+        <div className="mt-5 space-y-3">
+          <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-emerald-400" />Pickup · {booking.pickupLocation || 'Not provided'}</p>
+          <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-gold" />Delivery · {booking.dropoffLocation || 'Not provided'}</p>
+          <Link href="/courier" className="inline-flex text-xs font-semibold text-gold hover:underline">Parcel and recipient details</Link>
+        </div>
+      ) : isDraft ? (
+        <form onSubmit={(event) => { event.preventDefault(); update.mutate(); }} className="mt-5 grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-xs text-gray-400">Pickup state<select required value={form.originState} onChange={(event) => setForm((value) => ({ ...value, originState: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white"><option value="">Select state</option>{states.data?.filter((item) => item.canBeOrigin).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+          <label className="text-xs text-gray-400 lg:col-span-3">Pickup address<input required minLength={3} maxLength={300} value={form.pickupLocation} onChange={(event) => setForm((value) => ({ ...value, pickupLocation: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
+          <label className="text-xs text-gray-400">Destination state<select required value={form.destinationState} onChange={(event) => setForm((value) => ({ ...value, destinationState: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white"><option value="">Select state</option>{states.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+          <label className="text-xs text-gray-400 lg:col-span-3">Destination address<input required minLength={3} maxLength={300} value={form.dropoffLocation} onChange={(event) => setForm((value) => ({ ...value, dropoffLocation: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
+          <div className="sm:col-span-2"><DateTimePicker label="Pickup date and time" value={form.pickupDate} onChange={(value) => setForm((formValue) => ({ ...formValue, pickupDate: value ?? '' }))} /></div>
+          {needsReturnDate(booking.tripType) && <div className="sm:col-span-2"><DateTimePicker label="Return date and time" value={form.returnDate} minValue={form.pickupDate} onChange={(value) => setForm((formValue) => ({ ...formValue, returnDate: value ?? '' }))} /></div>}
+          <label className="text-xs text-gray-400">Passenger count<input required type="text" inputMode="numeric" pattern="[0-9]*" value={form.groupSize} onChange={(event) => setForm((value) => ({ ...value, groupSize: event.target.value.replace(/\D/g, '') }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
+          <div className="flex items-end"><button type="submit" disabled={update.isPending} className="w-full rounded-lg border border-gold/30 px-4 py-2.5 text-sm font-semibold text-gold disabled:opacity-50">{update.isPending ? 'Saving…' : 'Save draft details'}</button></div>
+        </form>
+      ) : (
+        <div className="mt-5 space-y-3">
+          <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-emerald-400" />{stateLabel(booking.originState)} · {booking.pickupLocation || 'Pickup not provided'}</p>
+          <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-gold" />{stateLabel(booking.destinationState)} · {booking.dropoffLocation || 'Destination not provided'}</p>
+          <p className="flex gap-2 text-sm text-gray-300"><CalendarDays size={15} className="text-gold" />{formatDate(booking.pickupDate)}{booking.returnDate ? ` · Return ${formatDate(booking.returnDate)}` : ''}</p>
+          <p className="flex gap-2 text-sm text-gray-300"><Users size={15} className="text-gold" />{booking.groupSize ?? '—'} passengers · {fleetLabel(booking.vehicles, booking.vehicleType?.name ?? 'Vehicle pending')}</p>
+        </div>
+      )}
+    </article>
+  );
+  const vehiclesCard = (
+    <article id="draft-vehicles" className="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 sm:p-6">
+      <h2 className="font-bold text-white">Vehicles</h2>
+      <p className="mt-1 text-xs text-gray-500">Change the mix any time before paying. Only vehicles available now are listed.</p>
+      <div className="mt-4">
+        <FleetPicker compact types={vehicleTypes.data ?? []} value={fleet} onChange={setFleet} groupSize={booking.groupSize ?? 0} />
+      </div>
+      <button
+        type="button"
+        onClick={() => saveVehicles.mutate()}
+        disabled={saveVehicles.isPending || !isFleetValid(vehicleTypes.data ?? [], fleet, booking.groupSize ?? 0)}
+        className="mt-4 w-full rounded-xl bg-gold px-4 py-3 text-sm font-bold text-black transition-transform active:scale-[0.98] disabled:opacity-40 sm:w-auto"
+      >
+        {saveVehicles.isPending ? 'Saving…' : 'Save vehicles'}
+      </button>
+    </article>
+  );
+  // Price breakdown only: getting the price and paying both live in the card at the top.
+  const priceCard = (
+    <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+      <div><h2 className="font-bold text-white">{isCourier ? 'Price' : 'Price breakdown'}</h2><p className="mt-1 text-xs text-gray-500">{isCourier ? 'Set by our team for this delivery' : 'What makes up your price'}</p></div>
+      {booking.quote ? (
+        <>
+          <ul className="mt-4 divide-y divide-border">{booking.quote.lineItems.map((item, index) => <li key={`${item.code}-${index}`} className="flex justify-between gap-3 py-3 text-sm"><span className="text-gray-400">{item.label}</span><span className="font-semibold text-white">{formatCurrency(item.amountKobo / 100)}</span></li>)}</ul>
+          <div className="flex justify-between border-t border-border pt-4 font-bold text-white"><span>Total</span><span>{formatCurrency(booking.quote.totalKobo / 100)}</span></div>
+          {booking.quote.lockedUntil && (isDraft || booking.status === 'pending_payment') && <p className="mt-2 text-xs text-gray-500">Price held until {formatDate(booking.quote.lockedUntil)}</p>}
+        </>
+      ) : isCourier ? (
+        <div className="mt-4 flex justify-between border-t border-border pt-4 font-bold text-white"><span>Delivery</span><span>{formatCurrency(booking.totalAmount / 100)}</span></div>
+      ) : (
+        <div className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-gray-500">{isDraft ? 'Your price shows here once you tap “Get my price” above. It checks availability too.' : 'No price is attached to this booking.'}</div>
+      )}
+    </article>
+  );
+  const paymentsCard = (
+    <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+      <div className="flex items-center justify-between">
+        <div><h2 className="font-bold text-white">Payments & refunds</h2><p className="mt-1 text-xs text-gray-500">Verified provider transactions</p></div>
+        <button type="button" onClick={() => void paymentsQuery.refetch()} aria-label="Refresh payments" className="text-gray-500 hover:text-gold"><RefreshCw size={15} /></button>
+      </div>
+      {paymentsQuery.isPending ? <div className="mt-4 h-20 animate-pulse rounded-xl bg-surface-raised" /> : paymentsQuery.isError ? (
+        <p className="mt-4 text-sm text-red-200">Payments couldn&apos;t be loaded: {extractApiError(paymentsQuery.error)}</p>
+      ) : paymentsQuery.data.payments.length ? (
+        <ul className="mt-3 divide-y divide-border">
+          {paymentsQuery.data.payments.map((item) => (
+            <li key={item.id} className="py-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-white">{item.reference}</p>
+                  <p className="mt-1 text-xs capitalize text-gray-500">{item.type} · {item.channel ?? item.provider} · {item.status}</p>
+                  {item.failureReason && <p className="mt-1 text-xs text-red-300">{item.failureReason}</p>}
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-bold text-white">{formatCurrency(item.amountKobo / 100)}</p>
+                  {item.status === 'pending' && <button type="button" onClick={() => verify.mutate(item.reference)} disabled={verify.isPending} className="mt-1 text-[11px] font-semibold text-gold">Verify status</button>}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-4 text-sm text-gray-500">No payment attempts yet.</p>}
+      {paymentsQuery.data?.refunds.map((refund) => (
+        <div key={refund.id} className="mt-3 flex justify-between rounded-lg border border-border px-3 py-2 text-xs">
+          <span className="text-gray-400">Refund · {refund.status}</span><span className="font-semibold text-white">{formatCurrency(refund.amountKobo / 100)}</span>
+        </div>
+      ))}
+    </article>
+  );
+  const manageCard = (
+    <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+      <h2 className="font-bold text-white">Manage this booking</h2>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {booking.status === 'pending_payment' && !isCourier && <button type="button" onClick={() => reopen.mutate()} disabled={reopen.isPending} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white"><RotateCcw size={13} /> Reopen draft</button>}
+        {booking.status !== 'draft' && !isCourier && <button type="button" onClick={() => rebook.mutate()} disabled={rebook.isPending} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white"><ExternalLink size={13} /> Book this trip again</button>}
+        {mayCancel && <button type="button" onClick={() => { setShowRefund(false); preview.mutate(); }} disabled={preview.isPending} className="rounded-lg border border-red-400/20 px-3 py-2 text-xs font-semibold text-red-200">{preview.isPending ? 'Checking refund…' : 'Cancel booking'}</button>}
+      </div>
+      {showRefund && preview.data && (
+        <div className="mt-4 rounded-xl border border-orange-300/20 bg-orange-300/5 p-4">
+          <p className="text-sm font-semibold text-white">Cancellation refund preview</p>
+          <p className="mt-2 text-sm text-gray-300">{preview.data.refundPercent}% of amount paid · estimated refund {formatCurrency(preview.data.refundKobo / 100)}</p>
+          {preview.data.nonRefundableKobo > 0 && <p className="mt-1 text-xs text-gray-500">Non-refundable: {formatCurrency(preview.data.nonRefundableKobo / 100)}</p>}
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={() => cancel.mutate()} disabled={cancel.isPending} className="rounded-lg bg-red-500 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{cancel.isPending ? 'Cancelling…' : 'Confirm cancellation'}</button>
+            <button type="button" onClick={() => setShowRefund(false)} className="rounded-lg border border-border px-3 py-2 text-xs text-gray-300">Keep booking</button>
+          </div>
+        </div>
+      )}
+      <p className="mt-4 text-xs leading-5 text-gray-500">If you cancel, we show the refund you would get before anything changes. If you have an active payment window, finish or reopen that checkout before requesting changes.</p>
+    </article>
+  );
+  // A fresh draft has no payments yet; the empty card only adds noise.
+  const showPayments = !isDraft || paymentsQuery.isError || (paymentsQuery.data?.payments.length ?? 0) > 0;
+
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <Link href="/bookings" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-400 hover:text-gold"><ArrowLeft size={16} /> My bookings</Link>
@@ -296,135 +422,33 @@ export default function BookingDetailPage() {
         onPay={(option, channel) => payment.mutate({ option, channel })}
       />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-        <section className="space-y-5">
-          <article id="draft-trip" className="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 sm:p-6">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><MapPin size={18} /></span>
-              <div><h2 className="font-bold text-white">Trip requirements</h2><p className="mt-1 text-xs text-gray-500">Pickup, destination and travel schedule</p></div>
+      {isDraft ? (
+        <div className="space-y-5">
+          {tripCard}
+          <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+            <div className="space-y-5">{vehiclesCard}</div>
+            <div className="space-y-5">
+              {priceCard}
+              {showPayments && paymentsCard}
+              {manageCard}
             </div>
-            {isCourier ? (
-              <div className="mt-5 space-y-3">
-                <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-emerald-400" />Pickup · {booking.pickupLocation || 'Not provided'}</p>
-                <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-gold" />Delivery · {booking.dropoffLocation || 'Not provided'}</p>
-                <Link href="/courier" className="inline-flex text-xs font-semibold text-gold hover:underline">Parcel and recipient details</Link>
-              </div>
-            ) : isDraft ? (
-              <form onSubmit={(event) => { event.preventDefault(); update.mutate(); }} className="mt-5 grid gap-3 sm:grid-cols-2">
-                <label className="text-xs text-gray-400">Pickup state<select required value={form.originState} onChange={(event) => setForm((value) => ({ ...value, originState: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white"><option value="">Select state</option>{states.data?.filter((item) => item.canBeOrigin).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
-                <label className="text-xs text-gray-400">Destination state<select required value={form.destinationState} onChange={(event) => setForm((value) => ({ ...value, destinationState: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white"><option value="">Select state</option>{states.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
-                <label className="text-xs text-gray-400 sm:col-span-2">Pickup address<input required minLength={3} maxLength={300} value={form.pickupLocation} onChange={(event) => setForm((value) => ({ ...value, pickupLocation: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
-                <label className="text-xs text-gray-400 sm:col-span-2">Destination address<input required minLength={3} maxLength={300} value={form.dropoffLocation} onChange={(event) => setForm((value) => ({ ...value, dropoffLocation: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
-                <DateTimePicker label="Pickup date and time" value={form.pickupDate} onChange={(value) => setForm((formValue) => ({ ...formValue, pickupDate: value ?? '' }))} />
-                {needsReturnDate(booking.tripType) && <DateTimePicker label="Return date and time" value={form.returnDate} minValue={form.pickupDate} onChange={(value) => setForm((formValue) => ({ ...formValue, returnDate: value ?? '' }))} />}
-                <label className="text-xs text-gray-400">Passenger count<input required type="text" inputMode="numeric" pattern="[0-9]*" value={form.groupSize} onChange={(event) => setForm((value) => ({ ...value, groupSize: event.target.value.replace(/\D/g, '') }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
-                <div className="flex items-end"><button type="submit" disabled={update.isPending} className="rounded-lg border border-gold/30 px-4 py-2.5 text-sm font-semibold text-gold disabled:opacity-50">{update.isPending ? 'Saving…' : 'Save draft details'}</button></div>
-              </form>
-            ) : (
-              <div className="mt-5 space-y-3">
-                <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-emerald-400" />{stateLabel(booking.originState)} · {booking.pickupLocation || 'Pickup not provided'}</p>
-                <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-gold" />{stateLabel(booking.destinationState)} · {booking.dropoffLocation || 'Destination not provided'}</p>
-                <p className="flex gap-2 text-sm text-gray-300"><CalendarDays size={15} className="text-gold" />{formatDate(booking.pickupDate)}{booking.returnDate ? ` · Return ${formatDate(booking.returnDate)}` : ''}</p>
-                <p className="flex gap-2 text-sm text-gray-300"><Users size={15} className="text-gold" />{booking.groupSize ?? '—'} passengers · {fleetLabel(booking.vehicles, booking.vehicleType?.name ?? 'Vehicle pending')}</p>
-              </div>
-            )}
-          </article>
-
-          {isDraft && (
-            <article id="draft-vehicles" className="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 sm:p-6">
-              <h2 className="font-bold text-white">Vehicles</h2>
-              <p className="mt-1 text-xs text-gray-500">Change the mix any time before paying. Only vehicles available now are listed.</p>
-              <div className="mt-4">
-                <FleetPicker compact types={vehicleTypes.data ?? []} value={fleet} onChange={setFleet} groupSize={booking.groupSize ?? 0} />
-              </div>
-              <button
-                type="button"
-                onClick={() => saveVehicles.mutate()}
-                disabled={saveVehicles.isPending || !isFleetValid(vehicleTypes.data ?? [], fleet, booking.groupSize ?? 0)}
-                className="mt-4 w-full rounded-xl bg-gold px-4 py-3 text-sm font-bold text-black transition-transform active:scale-[0.98] disabled:opacity-40 sm:w-auto"
-              >
-                {saveVehicles.isPending ? 'Saving…' : 'Save vehicles'}
-              </button>
-            </article>
-          )}
-
-          {/* Price breakdown only: getting the price and paying both live in the card at the top. */}
-          <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-            <div><h2 className="font-bold text-white">{isCourier ? 'Price' : 'Price breakdown'}</h2><p className="mt-1 text-xs text-gray-500">{isCourier ? 'Set by our team for this delivery' : 'What makes up your price'}</p></div>
-            {booking.quote ? (
-              <>
-                <ul className="mt-4 divide-y divide-border">{booking.quote.lineItems.map((item, index) => <li key={`${item.code}-${index}`} className="flex justify-between gap-3 py-3 text-sm"><span className="text-gray-400">{item.label}</span><span className="font-semibold text-white">{formatCurrency(item.amountKobo / 100)}</span></li>)}</ul>
-                <div className="flex justify-between border-t border-border pt-4 font-bold text-white"><span>Total</span><span>{formatCurrency(booking.quote.totalKobo / 100)}</span></div>
-                {booking.quote.lockedUntil && (isDraft || booking.status === 'pending_payment') && <p className="mt-2 text-xs text-gray-500">Price held until {formatDate(booking.quote.lockedUntil)}</p>}
-              </>
-            ) : isCourier ? (
-              <div className="mt-4 flex justify-between border-t border-border pt-4 font-bold text-white"><span>Delivery</span><span>{formatCurrency(booking.totalAmount / 100)}</span></div>
-            ) : (
-              <div className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-gray-500">{isDraft ? 'Your price shows here once you tap “Get my price” above. It checks availability too.' : 'No price is attached to this booking.'}</div>
-            )}
-          </article>
-
-          <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-            <div className="flex items-center justify-between">
-              <div><h2 className="font-bold text-white">Payments & refunds</h2><p className="mt-1 text-xs text-gray-500">Verified provider transactions</p></div>
-              <button type="button" onClick={() => void paymentsQuery.refetch()} aria-label="Refresh payments" className="text-gray-500 hover:text-gold"><RefreshCw size={15} /></button>
-            </div>
-            {paymentsQuery.isPending ? <div className="mt-4 h-20 animate-pulse rounded-xl bg-surface-raised" /> : paymentsQuery.isError ? (
-              <p className="mt-4 text-sm text-red-200">Payments couldn&apos;t be loaded: {extractApiError(paymentsQuery.error)}</p>
-            ) : paymentsQuery.data.payments.length ? (
-              <ul className="mt-3 divide-y divide-border">
-                {paymentsQuery.data.payments.map((item) => (
-                  <li key={item.id} className="py-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-white">{item.reference}</p>
-                        <p className="mt-1 text-xs capitalize text-gray-500">{item.type} · {item.channel ?? item.provider} · {item.status}</p>
-                        {item.failureReason && <p className="mt-1 text-xs text-red-300">{item.failureReason}</p>}
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm font-bold text-white">{formatCurrency(item.amountKobo / 100)}</p>
-                        {item.status === 'pending' && <button type="button" onClick={() => verify.mutate(item.reference)} disabled={verify.isPending} className="mt-1 text-[11px] font-semibold text-gold">Verify status</button>}
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="mt-4 text-sm text-gray-500">No payment attempts yet.</p>}
-            {paymentsQuery.data?.refunds.map((refund) => (
-              <div key={refund.id} className="mt-3 flex justify-between rounded-lg border border-border px-3 py-2 text-xs">
-                <span className="text-gray-400">Refund · {refund.status}</span><span className="font-semibold text-white">{formatCurrency(refund.amountKobo / 100)}</span>
-              </div>
-            ))}
-          </article>
-        </section>
-
-        <aside className="space-y-5">
-          {booking.status !== 'draft' && <BookingChatCard bookingId={booking.id} autoOpen={fromCheckout} />}
-          <DriverCard bookingId={booking.id} status={booking.status} />
-          {booking.status !== 'draft' && <DocumentsCard bookingId={booking.id} />}
-
-          <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-            <h2 className="font-bold text-white">Manage this booking</h2>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {booking.status === 'pending_payment' && !isCourier && <button type="button" onClick={() => reopen.mutate()} disabled={reopen.isPending} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white"><RotateCcw size={13} /> Reopen draft</button>}
-              {booking.status !== 'draft' && !isCourier && <button type="button" onClick={() => rebook.mutate()} disabled={rebook.isPending} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white"><ExternalLink size={13} /> Book this trip again</button>}
-              {mayCancel && <button type="button" onClick={() => { setShowRefund(false); preview.mutate(); }} disabled={preview.isPending} className="rounded-lg border border-red-400/20 px-3 py-2 text-xs font-semibold text-red-200">{preview.isPending ? 'Checking refund…' : 'Cancel booking'}</button>}
-            </div>
-            {showRefund && preview.data && (
-              <div className="mt-4 rounded-xl border border-orange-300/20 bg-orange-300/5 p-4">
-                <p className="text-sm font-semibold text-white">Cancellation refund preview</p>
-                <p className="mt-2 text-sm text-gray-300">{preview.data.refundPercent}% of amount paid · estimated refund {formatCurrency(preview.data.refundKobo / 100)}</p>
-                {preview.data.nonRefundableKobo > 0 && <p className="mt-1 text-xs text-gray-500">Non-refundable: {formatCurrency(preview.data.nonRefundableKobo / 100)}</p>}
-                <div className="mt-3 flex gap-2">
-                  <button type="button" onClick={() => cancel.mutate()} disabled={cancel.isPending} className="rounded-lg bg-red-500 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{cancel.isPending ? 'Cancelling…' : 'Confirm cancellation'}</button>
-                  <button type="button" onClick={() => setShowRefund(false)} className="rounded-lg border border-border px-3 py-2 text-xs text-gray-300">Keep booking</button>
-                </div>
-              </div>
-            )}
-            <p className="mt-4 text-xs leading-5 text-gray-500">If you cancel, we show the refund you would get before anything changes. If you have an active payment window, finish or reopen that checkout before requesting changes.</p>
-          </article>
-        </aside>
-      </div>
+          </div>
+        </div>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+          <section className="space-y-5">
+            {tripCard}
+            {priceCard}
+            {paymentsCard}
+          </section>
+          <aside className="space-y-5">
+            <BookingChatCard bookingId={booking.id} autoOpen={fromCheckout} />
+            <DriverCard bookingId={booking.id} status={booking.status} />
+            <DocumentsCard bookingId={booking.id} />
+            {manageCard}
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

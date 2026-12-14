@@ -122,7 +122,7 @@ export function DateTimePicker({ label, value, onChange, minValue }: DateTimePic
   return (
     <div ref={containerRef} className="relative min-w-0">
       <p className="text-sm text-gray-400">{label}</p>
-      <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_8.5rem] gap-2">
+      <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_10rem] gap-2">
         <button
           type="button"
           aria-haspopup="dialog"
