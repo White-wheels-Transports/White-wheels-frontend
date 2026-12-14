@@ -3,12 +3,20 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { AlertTriangle, MessageCircle } from 'lucide-react';
+import { AlertTriangle, Headset, MessageCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { chatKeys, getUnread } from '@/lib/api/chat';
+import { chatKeys, getUnread, handoverKeys } from '@/lib/api/chat';
 import { applyToLists, setReadMarks, setStaffPresence, upsertMessage } from '@/lib/chat/cache';
 import { startChatSocket, stopChatSocket } from '@/lib/chat/socket';
-import { parseBookingAttention, parseNewMessage, parsePresence, parseRead, parseTyping } from '@/lib/chat/types';
+import {
+  parseAssigned,
+  parseBookingAttention,
+  parseHandover,
+  parseNewMessage,
+  parsePresence,
+  parseRead,
+  parseTyping,
+} from '@/lib/chat/types';
 import { useAuthStore } from '@/store/auth';
 import { TYPING_TTL_MS, useChatStore } from '@/store/chat';
 
@@ -155,7 +163,64 @@ export function ChatProvider({ children, onOpen }: { children: ReactNode; onOpen
       );
     };
 
+    // Customer: the chat for a booking they just paid is ready, or queued.
+    const onHandover = (payload: unknown) => {
+      const h = parseHandover(payload);
+      if (!h) return;
+      void qc.invalidateQueries({ queryKey: handoverKeys.booking(h.bookingId) });
+      void qc.invalidateQueries({ queryKey: chatKeys.conversations });
+      const conversationId = h.conversationId;
+      if (!conversationId) return; // queued: the booking page shows the expected reply time
+      if (store().widgetOpen && store().bookingId === h.bookingId) {
+        store().openWidget({ conversationId, bookingId: h.bookingId });
+        return;
+      }
+      toast(
+        (t) => (
+          <button
+            type="button"
+            className="max-w-xs text-left text-sm"
+            onClick={() => {
+              toast.dismiss(t.id);
+              store().openWidget({ conversationId, bookingId: h.bookingId });
+            }}
+          >
+            <span className="block font-semibold">{h.staffName ?? 'Our team'} is looking after {h.bookingReference}</span>
+            <span className="mt-1 block text-xs font-semibold text-gold">Open chat</span>
+          </button>
+        ),
+        { id: `handover-${h.bookingId}`, duration: 10_000, icon: <Headset size={18} className="text-gold" /> },
+      );
+    };
+
+    // Staff: a paid customer was handed to me (automatically or from the queue).
+    const onAssigned = (payload: unknown) => {
+      const a = parseAssigned(payload);
+      if (!a) return;
+      void qc.invalidateQueries({ queryKey: chatKeys.conversations });
+      void qc.invalidateQueries({ queryKey: handoverKeys.queue });
+      toast(
+        (t) => (
+          <button
+            type="button"
+            className="max-w-xs text-left text-sm"
+            onClick={() => {
+              toast.dismiss(t.id);
+              onOpenRef.current(a.conversationId);
+            }}
+          >
+            <span className="block font-semibold">{a.customerName} paid for {a.bookingReference}</span>
+            <span className="block opacity-80">They&apos;ve been handed to you. Say hello.</span>
+            <span className="mt-1 block text-xs font-semibold text-gold">Open chat</span>
+          </button>
+        ),
+        { id: `assigned-${a.conversationId}`, duration: 15_000, icon: <Headset size={18} className="text-gold" /> },
+      );
+    };
+
     socket.on('connect', onConnect);
+    socket.on('chat:handover', onHandover);
+    socket.on('chat:assigned', onAssigned);
     socket.on('booking:attention', onBookingAttention);
     socket.on('disconnect', onDisconnect);
     socket.on('message:new', onMessage);
@@ -167,6 +232,8 @@ export function ChatProvider({ children, onOpen }: { children: ReactNode; onOpen
     return () => {
       typingTimers.forEach(clearTimeout);
       socket.off('connect', onConnect);
+      socket.off('chat:handover', onHandover);
+      socket.off('chat:assigned', onAssigned);
       socket.off('booking:attention', onBookingAttention);
       socket.off('disconnect', onDisconnect);
       socket.off('message:new', onMessage);

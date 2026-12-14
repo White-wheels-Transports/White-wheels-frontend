@@ -22,6 +22,8 @@ interface Props {
   balanceKobo: number;
   /** Whether a deposit is allowed for this booking (setting, pickup far enough, not courier). */
   depositAllowed: boolean;
+  /** Why half payment is unavailable (shown on the disabled option); null hides the choice entirely. */
+  depositNote?: string | null;
   busy: boolean;
   onPay: (option: PayChoice, channel: PaymentChannel) => void;
 }
@@ -31,7 +33,7 @@ interface Props {
  * (full or deposit), then Pay. The backend sends each method to the provider
  * that is strongest at it and falls back to the other automatically.
  */
-export function PayPanel({ options, optionsLoading, mode, totalKobo, balanceKobo, depositAllowed, busy, onPay }: Props) {
+export function PayPanel({ options, optionsLoading, mode, totalKobo, balanceKobo, depositAllowed, depositNote = null, busy, onPay }: Props) {
   const available = useMemo(
     () => METHODS.filter((m) => options?.channels.find((c) => c.channel === m.channel)?.available),
     [options],
@@ -49,8 +51,12 @@ export function PayPanel({ options, optionsLoading, mode, totalKobo, balanceKobo
 
   const naira = (kobo: number) => formatCurrency(kobo / 100);
   const depositKobo = options ? Math.round((totalKobo * options.depositPercent) / 100) : 0;
-  const payKobo = mode === 'balance' ? balanceKobo : amount === 'half' ? depositKobo : totalKobo;
-  const showDeposit = mode === 'start' && depositAllowed && Boolean(options?.halfPaymentAllowed);
+  
+  const halfOn = mode === 'start' && Boolean(options?.halfPaymentAllowed);
+  // Show the choice when half is possible, or when it is on but not for this booking (so the customer knows why).
+  const showDeposit = halfOn && (depositAllowed || Boolean(depositNote));
+  const choice: PayChoice = depositAllowed ? amount : 'full';
+  const payKobo = mode === 'balance' ? balanceKobo : choice === 'half' ? depositKobo : totalKobo;
 
   if (optionsLoading) {
     return <div className="h-40 animate-pulse rounded-2xl bg-surface/60" aria-label="Loading payment methods" />;
@@ -102,16 +108,20 @@ export function PayPanel({ options, optionsLoading, mode, totalKobo, balanceKobo
           <legend className="text-xs font-semibold uppercase tracking-wider text-gray-500">How much now?</legend>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {([
-              { value: 'full', label: 'Pay in full', amount: totalKobo },
-              { value: 'half', label: `Pay ${options?.depositPercent}% deposit`, amount: depositKobo },
+              { value: 'full', label: 'Pay in full', now: totalKobo, later: 0, disabled: false },
+              { value: 'half', label: 'Pay half now', now: depositKobo, later: totalKobo - depositKobo, disabled: !depositAllowed },
             ] as const).map((item) => {
-              const selected = amount === item.value;
+              const selected = choice === item.value;
               return (
                 <label
                   key={item.value}
                   className={cn(
-                    'flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition-colors',
-                    selected ? 'border-gold bg-gold/10' : 'border-border bg-surface-raised/50 hover:border-gold/40',
+                    'flex items-start justify-between gap-3 rounded-xl border p-3 transition-colors',
+                    item.disabled
+                      ? 'cursor-not-allowed border-border bg-surface-raised/30 opacity-60'
+                      : selected
+                        ? 'cursor-pointer border-gold bg-gold/10'
+                        : 'cursor-pointer border-border bg-surface-raised/50 hover:border-gold/40',
                   )}
                 >
                   <input
@@ -119,18 +129,28 @@ export function PayPanel({ options, optionsLoading, mode, totalKobo, balanceKobo
                     name="pay-amount"
                     value={item.value}
                     checked={selected}
+                    disabled={item.disabled}
                     onChange={() => setAmount(item.value)}
                     className="sr-only"
                   />
-                  <span className="text-sm font-semibold text-white">{item.label}</span>
-                  <span className="text-sm text-gray-300">{naira(item.amount)}</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-white">{item.label}</span>
+                    <span className="mt-0.5 block text-xs text-gray-500">
+                      {item.disabled ? depositNote : item.later > 0 ? `Balance later: ${naira(item.later)}` : 'Nothing left to pay'}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-sm font-bold text-white">{naira(item.now)}</span>
+                    <span className="block text-[11px] text-gray-500">due now</span>
+                  </span>
                 </label>
               );
             })}
           </div>
-          {amount === 'half' && (
+          {choice === 'half' && (
             <p className="mt-2 text-xs text-gray-500">
-              The rest is due {options?.balanceDueHoursBeforePickup} hours before pickup.
+              The balance of {naira(totalKobo - depositKobo)} is due {options?.balanceDueHoursBeforePickup} hours before pickup.
+              We&apos;ll remind you before your trip.
             </p>
           )}
         </fieldset>
@@ -138,7 +158,7 @@ export function PayPanel({ options, optionsLoading, mode, totalKobo, balanceKobo
 
       <button
         type="button"
-        onClick={() => channel && onPay(mode === 'balance' ? 'balance' : amount, channel)}
+        onClick={() => channel && onPay(mode === 'balance' ? 'balance' : choice, channel)}
         disabled={busy || !channel}
         className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gold px-5 py-3.5 text-sm font-bold text-black transition-transform active:scale-[0.98] disabled:opacity-60"
       >

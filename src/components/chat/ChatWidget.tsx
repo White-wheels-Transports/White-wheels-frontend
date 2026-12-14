@@ -5,12 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import { MessageCircle, X } from 'lucide-react';
 import { chatKeys, getUnread } from '@/lib/api/chat';
 import { useChatStore } from '@/store/chat';
+import { BookingReceiptBar } from './BookingReceiptBar';
 import { ChatThread } from './ChatThread';
 import { StaffPicker } from './StaffPicker';
 
 /** Customer chat: a floating button that opens the team list, then a thread. */
 export function ChatWidget() {
-  const { widgetOpen, activeConversationId, openWidget, closeWidget, setActive } = useChatStore();
+  const { widgetOpen, activeConversationId, bookingId, openWidget, closeWidget } = useChatStore();
   const unread = useQuery({ queryKey: chatKeys.unread, queryFn: getUnread, staleTime: 30_000 });
   const count = unread.data?.unread ?? 0;
 
@@ -31,7 +32,8 @@ export function ChatWidget() {
         >
           {activeConversationId ? (
             <div className="min-h-0 flex-1">
-              <ChatThread conversationId={activeConversationId} audience="customer" onBack={() => setActive(null)} onClose={closeWidget} />
+              <ChatThread
+                banner={bookingId ? <BookingReceiptBar bookingId={bookingId} /> : undefined} conversationId={activeConversationId} audience="customer" onBack={() => useChatStore.setState({ activeConversationId: null, bookingId: null })} onClose={closeWidget} />
             </div>
           ) : (
             <>
@@ -45,7 +47,7 @@ export function ChatWidget() {
                 </button>
               </header>
               <div className="min-h-0 flex-1">
-                <StaffPicker onOpen={(id) => setActive(id)} />
+                <StaffPicker onOpen={(id) => useChatStore.setState({ activeConversationId: id, bookingId: null })} />
               </div>
             </>
           )}

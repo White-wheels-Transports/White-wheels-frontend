@@ -25,6 +25,8 @@ const variantClasses: Record<string, string> = {
   pending: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30',
   confirmed: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
   in_progress: 'bg-gold/15 text-gold border-gold/30',
+  partially_paid: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  pending_payment: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30',
   completed: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
   cancelled: 'bg-red-500/15 text-red-400 border-red-500/30',
   // Misc
@@ -35,6 +37,8 @@ const variantClasses: Record<string, string> = {
 const labelMap: Record<string, string> = {
   sub_admin: 'Sub-Admin',
   in_progress: 'In Progress',
+  partially_paid: 'Part paid',
+  pending_payment: 'Awaiting payment',
 };
 
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {

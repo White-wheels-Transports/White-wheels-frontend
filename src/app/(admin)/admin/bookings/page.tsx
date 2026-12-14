@@ -115,7 +115,13 @@ export default function AdminBookingsPage() {
         type: 'ride',
         ...(bookFor.kind === 'account'
           ? { userId: bookFor.customer!.id }
-          : { guest: { fullName: bookFor.fullName.trim(), phone: bookFor.phone.trim() } }),
+          : {
+              guest: {
+                fullName: bookFor.fullName.trim(),
+                phone: bookFor.phone.trim(),
+                ...(bookFor.email.trim() ? { email: bookFor.email.trim() } : {}),
+              },
+            }),
         tripType: draft.tripType,
         vehicles: toVehiclesInput(lines),
         originState: draft.originState,

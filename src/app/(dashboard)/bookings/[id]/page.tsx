@@ -35,6 +35,9 @@ import { formatCurrency } from '@/lib/utils';
 import { fleetLabel } from '@/lib/fleet';
 import { needsReturnDate } from '@/types/booking';
 import { NextStep } from '@/components/booking/NextStep';
+import { DocumentsCard } from '@/components/booking/DocumentsCard';
+import { BookingChatCard } from '@/components/booking/BookingChatCard';
+import { DriverCard } from '@/components/booking/DriverCard';
 import { DraftIssues } from '@/components/booking/DraftIssues';
 import { FleetPicker, isFleetValid } from '@/components/booking/FleetPicker';
 import { fleetLines, selectionFromVehicles, toVehiclesInput, type FleetSelection } from '@/lib/fleet';
@@ -70,6 +73,13 @@ export default function BookingDetailPage() {
     groupSize: '',
   });
   const [showRefund, setShowRefund] = useState(false);
+  // Straight from checkout (?chat=1): open the booking's chat as soon as it's handed over.
+  const [fromCheckout, setFromCheckout] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('chat') !== '1') return;
+    setFromCheckout(true);
+    router.replace(`/bookings/${id}`, { scroll: false });
+  }, [id, router]);
   const bookingQuery = useQuery({
     queryKey: ['customer-booking', id],
     queryFn: () => getBooking(id),
@@ -224,6 +234,15 @@ export default function BookingDetailPage() {
     Boolean(booking.pickupDate) &&
     new Date(booking.pickupDate!).getTime() - Date.now() >
       (payOptions.data?.balanceDueHoursBeforePickup ?? Infinity) * 3_600_000;
+  // Tell the customer why half payment is off for this booking instead of hiding it.
+  const depositNote =
+    isCourier || booking.amountPaid > 0
+      ? null
+      : !booking.pickupDate
+        ? 'Available once your pickup date is set'
+        : depositAllowed
+          ? null
+          : `Pickup is within ${payOptions.data?.balanceDueHoursBeforePickup ?? 48} hours, so this booking is paid in full`;
   const stateLabel = (slug?: string | null) => states.data?.find((item) => item.slug === slug)?.name ?? slug ?? 'Not set';
 
   return (
@@ -265,6 +284,7 @@ export default function BookingDetailPage() {
         payOptions={payOptions.data}
         payOptionsLoading={payOptions.isPending}
         depositAllowed={depositAllowed}
+        depositNote={depositNote}
         busy={quote.isPending || payment.isPending}
         onGetPrice={() => quote.mutate()}
         onPay={(option, channel) => payment.mutate({ option, channel })}
@@ -340,6 +360,10 @@ export default function BookingDetailPage() {
         </section>
 
         <aside className="space-y-5">
+          {booking.status !== 'draft' && <BookingChatCard bookingId={booking.id} autoOpen={fromCheckout} />}
+          <DriverCard bookingId={booking.id} status={booking.status} />
+          {booking.status !== 'draft' && <DocumentsCard bookingId={booking.id} />}
+
           <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
             <div className="flex items-center justify-between">
               <div><h2 className="font-bold text-white">Payments & refunds</h2><p className="mt-1 text-xs text-gray-500">Verified provider transactions</p></div>

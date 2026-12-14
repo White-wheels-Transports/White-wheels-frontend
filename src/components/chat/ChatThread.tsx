@@ -1,7 +1,7 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element -- local previews (blob: URLs) */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, isToday, isYesterday } from 'date-fns';
 import { ArrowDown, ArrowLeft, ImageIcon, ImagePlus, Reply, SendHorizontal, WifiOff, X } from 'lucide-react';
@@ -75,9 +75,11 @@ interface Props {
   onClose?: () => void;
   /** Customer view: explain offline staff. */
   audience: 'customer' | 'staff';
+  /** Shown under the header (e.g. the booking's receipt bar). */
+  banner?: ReactNode;
 }
 
-export function ChatThread({ conversationId, onBack, onClose, audience }: Props) {
+export function ChatThread({ conversationId, onBack, onClose, audience, banner }: Props) {
   const qc = useQueryClient();
   const me = useAuthStore((s) => s.user);
   const connected = useChatStore((s) => s.connected);
@@ -490,6 +492,7 @@ export function ChatThread({ conversationId, onBack, onClose, audience }: Props)
           </button>
         )}
       </header>
+      {banner}
 
       {audience === 'customer' && counterpart && !counterpart.online && (
         <p className="shrink-0 border-b border-border bg-surface-raised/60 px-4 py-2 text-xs text-gray-400">

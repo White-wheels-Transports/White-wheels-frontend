@@ -34,6 +34,8 @@ export interface ChatMessage {
   attachments: ChatAttachment[];
   replyTo: ReplyRef | null;
   createdAt: string;
+  /** Sent by the system on the staff member's behalf (welcome, driver details). */
+  automated?: boolean;
   clientId?: string;
   /** Client-only: optimistic bubble state. */
   status?: 'sending' | 'failed';
@@ -139,5 +141,30 @@ export function errorOf(payload: unknown): { code: string; message: string } | n
   return {
     code: isStr(payload.error.code) ? payload.error.code : 'UNKNOWN',
     message: isStr(payload.message) ? payload.message : 'Something went wrong',
+  };
+}
+
+/** Customer: your paid booking's chat is ready (assigned) or waiting for the team (queued). */
+export function parseHandover(payload: unknown) {
+  const d = okData(payload);
+  if (!isObj(d) || !isStr(d.bookingId) || !isStr(d.bookingReference)) return null;
+  const staff = isObj(d.staff) && isStr(d.staff.name) ? { name: d.staff.name } : null;
+  return {
+    bookingId: d.bookingId,
+    bookingReference: d.bookingReference,
+    conversationId: isStr(d.conversationId) ? d.conversationId : null,
+    staffName: staff?.name ?? null,
+    replyBy: isStr(d.replyBy) ? d.replyBy : null,
+  };
+}
+
+/** Staff: a paid customer has been handed to you. */
+export function parseAssigned(payload: unknown) {
+  const d = okData(payload);
+  if (!isObj(d) || !isStr(d.conversationId) || !isStr(d.bookingReference)) return null;
+  return {
+    conversationId: d.conversationId,
+    bookingReference: d.bookingReference,
+    customerName: isStr(d.customerName) ? d.customerName : 'A customer',
   };
 }

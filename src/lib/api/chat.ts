@@ -83,3 +83,49 @@ export const chatKeys = {
   unread: ['chat', 'unread'] as const,
   media: (id: string) => ['chat', 'media', id] as const,
 };
+
+// ------------------------------------------------- booking chat handover
+
+/** Who is looking after a paid booking in chat (backend chat-handover.service.ts). */
+export interface BookingChat {
+  bookingId: string;
+  bookingReference: string;
+  /** none: not paid yet, so nobody has been handed the chat. */
+  status: 'assigned' | 'queued' | 'none';
+  conversationId: string | null;
+  staff: { id: string; name: string } | null;
+  /** When queued: when the customer can expect a reply. */
+  replyBy: string | null;
+}
+
+export async function getBookingChat(bookingId: string): Promise<BookingChat> {
+  const { data } = await apiClient.get<{ data: BookingChat }>(`/api/v1/chat/bookings/${encodeURIComponent(bookingId)}`);
+  return data.data;
+}
+
+/** Paid customers waiting for a staff member (nobody was online when they paid). */
+export interface QueuedChat {
+  id: string;
+  bookingId: string;
+  bookingReference: string;
+  customerName: string;
+  queuedAt: string;
+  replyBy: string | null;
+}
+
+export async function getChatQueue(): Promise<QueuedChat[]> {
+  const { data } = await apiClient.get<{ data: QueuedChat[] }>('/api/v1/chat/queue');
+  return data.data;
+}
+
+export async function claimQueuedChat(id: string): Promise<{ conversationId: string }> {
+  const { data } = await apiClient.post<{ data: { conversationId: string } }>(
+    `/api/v1/chat/queue/${encodeURIComponent(id)}/claim`,
+  );
+  return data.data;
+}
+
+export const handoverKeys = {
+  booking: (bookingId: string) => ['chat', 'booking', bookingId] as const,
+  queue: ['chat', 'queue'] as const,
+};

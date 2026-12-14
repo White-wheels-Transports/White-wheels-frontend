@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 
 export type BookFor =
   | { kind: 'account'; customer: CustomerMatch | null }
-  | { kind: 'walk_in'; fullName: string; phone: string };
+  | { kind: 'walk_in'; fullName: string; phone: string; email: string };
 
 /**
  * Who a staff booking is for. Default: a customer's own account, so the
@@ -35,7 +35,7 @@ export function CustomerPicker({ value, onChange }: { value: BookFor; onChange: 
       type="button"
       role="tab"
       aria-selected={value.kind === kind}
-      onClick={() => onChange(kind === 'account' ? { kind, customer: null } : { kind, fullName: '', phone: '' })}
+      onClick={() => onChange(kind === 'account' ? { kind, customer: null } : { kind, fullName: '', phone: '', email: '' })}
       className={cn(
         'inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:flex-none',
         value.kind === kind ? 'bg-gold text-black' : 'text-gray-400 hover:text-white',
@@ -142,6 +142,19 @@ export function CustomerPicker({ value, onChange }: { value: BookFor; onChange: 
               placeholder="+2348012345678"
               value={value.phone}
               onChange={(e) => onChange({ ...value, phone: e.target.value })}
+              className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-[16px] text-white placeholder:text-gray-600 focus:border-gold/60 focus:outline-none sm:text-sm"
+            />
+          </label>
+          <label className="text-xs font-semibold text-gray-400 sm:col-span-2">
+            Customer email <span className="font-normal text-gray-600">(optional: their receipts and invoice are emailed here)</span>
+            <input
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              maxLength={254}
+              placeholder="name@example.com"
+              value={value.email}
+              onChange={(e) => onChange({ ...value, email: e.target.value })}
               className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-[16px] text-white placeholder:text-gray-600 focus:border-gold/60 focus:outline-none sm:text-sm"
             />
           </label>

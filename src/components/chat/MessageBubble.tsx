@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useState, type ReactNode } from 'react';
-import { AlertCircle, Check, CheckCheck, Clock3, Reply } from 'lucide-react';
+import { AlertCircle, Bot, Check, CheckCheck, Clock3, Reply } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import type { ChatMessage } from '@/lib/chat/types';
@@ -66,6 +66,11 @@ function MessageBubbleImpl({ message, mine, tail, animate, readByThemAt, replyAu
           animate && cn('chat-enter', mine ? 'chat-enter-out' : 'chat-enter-in'),
         )}
       >
+        {message.automated && (
+          <span className={cn('mb-0.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide opacity-60', images.length && 'px-1')}>
+            <Bot size={12} aria-hidden="true" /> Automated message
+          </span>
+        )}
         {message.replyTo && (
           <button
             type="button"

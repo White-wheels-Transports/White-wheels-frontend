@@ -131,7 +131,8 @@ export async function adjustAdminBookingPrice(
 
 export async function recordOfflinePayment(
   id: string,
-  payload: { amountKobo: number; method: 'cash' | 'bank_transfer' | 'pos' | 'other'; externalReference?: string; note?: string },
+  /** The server works out the amount from the option (full, half deposit, or the balance). */
+  payload: { option: 'full' | 'half' | 'balance'; method: 'cash' | 'bank_transfer' | 'pos' | 'other'; externalReference?: string; note?: string },
 ) {
   const { data } = await apiClient.post(`/api/v1/admin/bookings/${id}/offline-payments`, payload);
   return data.data;

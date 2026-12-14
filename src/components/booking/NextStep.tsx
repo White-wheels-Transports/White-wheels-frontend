@@ -25,6 +25,7 @@ interface Props {
   payOptionsLoading: boolean;
   /** Pickup far enough away (and not courier) for a deposit. */
   depositAllowed: boolean;
+  depositNote?: string | null;
   busy: boolean;
   onGetPrice: () => void;
   onPay: (option: PayChoice, channel: PaymentChannel) => void;
@@ -37,7 +38,7 @@ const COURIER_STEPS = ['Request', 'Price', 'Payment', 'Confirmed'];
  * One clear "what's left" card: where the booking is, and the single next
  * action. A booking is only confirmed once payment is done.
  */
-export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueAt, expiresAt, bookedByStaff, courier = false, blocked = false, payOptions, payOptionsLoading, depositAllowed, busy, onGetPrice, onPay }: Props) {
+export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueAt, expiresAt, bookedByStaff, courier = false, blocked = false, payOptions, payOptionsLoading, depositAllowed, depositNote = null, busy, onGetPrice, onPay }: Props) {
   const STEPS = courier ? COURIER_STEPS : RIDE_STEPS;
   const openChat = useChatStore((s) => s.openWidget);
   const naira = (kobo: number) => formatCurrency(kobo / 100);
@@ -171,6 +172,7 @@ export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueA
             totalKobo={totalKobo}
             balanceKobo={balanceKobo}
             depositAllowed={depositAllowed}
+            depositNote={depositNote}
             busy={busy}
             onPay={onPay}
           />

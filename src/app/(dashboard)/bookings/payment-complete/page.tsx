@@ -30,6 +30,7 @@ function PaymentComplete() {
 
     void (async () => {
       try {
+        let paid = false;
         let reference = params.get('reference') ?? params.get('paymentReference');
         if (!reference) {
           // No reference in the URL: check the newest pending attempt instead.
@@ -39,12 +40,14 @@ function PaymentComplete() {
         }
         if (reference) {
           const { payment } = await verifyPayment(reference);
-          if (payment.status === 'success') toast.success('Payment received');
+          paid = payment.status === 'success';
+          if (paid) toast.success('Payment received. Opening your chat with our team…');
           else if (payment.status === 'pending') toast('Payment is still processing. We will update your booking.');
           else toast.error('Payment was not completed');
         }
         await client.invalidateQueries({ queryKey: ['bookings'] });
-        router.replace(`/bookings/${bookingId}`);
+        // Paid: land on the booking with its chat opening (the team takes it from here).
+        router.replace(`/bookings/${bookingId}${paid ? '?chat=1' : ''}`);
       } catch (err) {
         setError(extractApiError(err));
       }

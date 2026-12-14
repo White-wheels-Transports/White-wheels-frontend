@@ -52,7 +52,7 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
   const [reason, setReason] = useState('');
   const [refundOverride, setRefundOverride] = useState('');
   const [price, setPrice] = useState({ type: 'discount' as 'discount' | 'surcharge' | 'override', amount: '', kind: 'other' as 'toll' | 'fuel' | 'penalty' | 'other', reason: '' });
-  const [offline, setOffline] = useState({ amount: '', method: 'bank_transfer' as 'cash' | 'bank_transfer' | 'pos' | 'other', externalReference: '', note: '' });
+  const [offline, setOffline] = useState({ option: 'full' as 'full' | 'half', method: 'bank_transfer' as 'cash' | 'bank_transfer' | 'pos' | 'other', externalReference: '', note: '' });
   const [refund, setRefund] = useState({ amount: '', reason: '' });
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['admin-booking', booking.id] });
@@ -113,7 +113,7 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
   });
   const recordPayment = useMutation({
     mutationFn: () => recordOfflinePayment(booking.id, {
-      amountKobo: Math.round(Number(offline.amount) * 100),
+      option: booking.amountPaid > 0 ? 'balance' : offline.option,
       method: offline.method,
       ...(offline.externalReference.trim() ? { externalReference: offline.externalReference.trim() } : {}),
       ...(offline.note.trim() ? { note: offline.note.trim() } : {}),
@@ -136,6 +136,8 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
       ? ['completed', 'cancelled'] as const
       : ['cancelled'] as const;
   const canRecordOffline = !['cancelled', 'expired', 'completed'].includes(booking.status);
+  // What a full payment would be (the quote total until checkout fixes the booking total).
+  const offlineTotal = booking.totalAmount || detail.quote?.totalKobo || 0;
   // Staff can book for anyone but never pay for an account holder: they pay in their app.
   // Only walk-in guests (no account) pay at the desk.
   const customerPaysInApp = Boolean(booking.organizerId);
@@ -194,7 +196,11 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
         <div className="border-t border-border pt-4">
           <div className="mb-3 flex items-center gap-2"><CreditCard size={15} className="text-gold" /><h3 className="text-sm font-semibold text-white">Record offline payment</h3></div>
           <form onSubmit={(event) => { event.preventDefault(); recordPayment.mutate(); }} className="grid gap-3 sm:grid-cols-2">
-            <label className="text-xs text-gray-400">Amount (NGN)<input required type="number" min="0.01" step="0.01" value={offline.amount} onChange={(event) => setOffline({ ...offline, amount: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
+            {booking.amountPaid > 0 ? (
+                    <p className="text-xs text-gray-400 sm:col-span-2">Balance to record: <span className="font-semibold text-white">{formatCurrency(Math.max(0, booking.totalAmount - booking.amountPaid) / 100)}</span></p>
+                  ) : (
+                    <label className="text-xs text-gray-400">Amount<select value={offline.option} onChange={(event) => setOffline({ ...offline, option: event.target.value as typeof offline.option })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"><option value="full">Pay in full{offlineTotal ? ` (${formatCurrency(offlineTotal / 100)})` : ''}</option><option value="half">Pay half now{offlineTotal ? ` (${formatCurrency(Math.round(offlineTotal / 2) / 100)}, balance later)` : ''}</option></select></label>
+                  )}
             <label className="text-xs text-gray-400">Method<select value={offline.method} onChange={(event) => setOffline({ ...offline, method: event.target.value as typeof offline.method })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="pos">POS</option><option value="other">Other</option></select></label>
             <label className="text-xs text-gray-400">External reference (optional)<input maxLength={100} value={offline.externalReference} onChange={(event) => setOffline({ ...offline, externalReference: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <label className="text-xs text-gray-400">Note (optional)<input maxLength={500} value={offline.note} onChange={(event) => setOffline({ ...offline, note: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>

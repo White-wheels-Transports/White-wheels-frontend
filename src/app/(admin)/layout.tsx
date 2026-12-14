@@ -8,7 +8,10 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  IdCard,
+  ScrollText,
   CircleDollarSign,
+  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -32,6 +35,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChatProvider } from '@/components/chat/ChatProvider';
 import { chatKeys, getUnread } from '@/lib/api/chat';
 import { listRefundsNeedingAttention, refundKeys } from '@/lib/api/refunds';
+import { documentKeys, listJobs } from '@/lib/api/documents';
 
 const ADMIN_NAV = [
   { label: 'Overview', href: '/admin', icon: LayoutDashboard },
@@ -39,16 +43,22 @@ const ADMIN_NAV = [
   { label: 'Messages', href: '/admin/chat', icon: MessageCircle },
   { label: 'Courier requests', href: '/admin/courier', icon: Package },
   { label: 'Refunds', href: '/admin/refunds', icon: ReceiptText },
+  { label: 'Receipts & invoices', href: '/admin/documents', icon: FileText },
+  { label: 'Drivers & vehicles', href: '/admin/drivers', icon: IdCard },
   { label: 'Fleet', href: '/admin/fleet', icon: CarFront },
   { label: 'Pricing', href: '/admin/pricing', icon: CircleDollarSign },
   { label: 'Settings', href: '/admin/settings', icon: Settings2 },
   { label: 'Users & staff', href: '/admin/users', icon: UsersRound },
+  { label: 'Audit trail', href: '/admin/audit', icon: ScrollText },
 ];
 
 function pageTitle(pathname: string) {
   if (pathname.startsWith('/admin/chat')) return 'Customer messages';
   if (pathname.startsWith('/admin/courier')) return 'Courier requests';
   if (pathname.startsWith('/admin/refunds')) return 'Refunds';
+  if (pathname.startsWith('/admin/documents')) return 'Receipts & invoices';
+  if (pathname.startsWith('/admin/drivers')) return 'Drivers & vehicles';
+  if (pathname.startsWith('/admin/audit')) return 'Audit trail';
   if (pathname.startsWith('/admin/fleet')) return 'Fleet management';
   if (pathname.startsWith('/admin/pricing')) return 'Pricing & distances';
   if (pathname.startsWith('/admin/settings')) return 'Platform settings';
@@ -70,12 +80,14 @@ function AdminNavigation({
 }) {
   const unread = useQuery({ queryKey: chatKeys.unread, queryFn: getUnread, staleTime: 30_000 });
   const refunds = useQuery({ queryKey: refundKeys.attention, queryFn: listRefundsNeedingAttention, staleTime: 60_000, refetchInterval: 5 * 60_000 });
+  const failedJobs = useQuery({ queryKey: documentKeys.jobs('failed'), queryFn: () => listJobs('failed'), staleTime: 60_000, refetchInterval: 5 * 60_000 });
   return (
     <nav aria-label="Admin navigation" className={`scrollbar-hidden min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain py-5 ${collapsed ? 'px-2' : 'px-3'}`}>
       {!collapsed && <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">Workspace</p>}
       {ADMIN_NAV.filter(({ href }) => (
         (href !== '/admin/users' || canManageUsers) &&
-        (href !== '/admin/settings' || canManageUsers)
+        (href !== '/admin/settings' || canManageUsers) &&
+        (href !== '/admin/audit' || canManageUsers)
       )).map(({ label, href, icon: Icon }) => {
         const active = pathname === href || (href !== '/admin' && pathname.startsWith(`${href}/`));
         return (
@@ -87,7 +99,7 @@ function AdminNavigation({
             active={active}
             collapsed={collapsed}
             onNavigate={onNavigate}
-            badge={href === '/admin/chat' ? (unread.data?.unread ?? 0) : href === '/admin/refunds' ? (refunds.data?.length ?? 0) : 0}
+            badge={href === '/admin/chat' ? (unread.data?.unread ?? 0) : href === '/admin/refunds' ? (refunds.data?.length ?? 0) : href === '/admin/documents' ? (failedJobs.data?.counts.failed ?? 0) : 0}
           />
         );
       })}

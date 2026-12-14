@@ -9,6 +9,7 @@ import { chatKeys, listConversations } from '@/lib/api/chat';
 import { cn, getInitials } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth';
 import { useChatStore } from '@/store/chat';
+import { ChatQueue } from '@/components/chat/ChatQueue';
 import { ChatThread } from '@/components/chat/ChatThread';
 
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
@@ -61,6 +62,7 @@ function StaffInbox() {
             />
           </label>
         </div>
+        <ChatQueue onTaken={(id) => select(id)} />
         <ul className="min-h-0 flex-1 overflow-y-auto">
           {inbox.isLoading && <li className="p-6 text-center text-sm text-gray-500">Loading chats…</li>}
           {inbox.isSuccess && conversations.length === 0 && (

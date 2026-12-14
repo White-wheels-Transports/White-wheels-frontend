@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { BookingActions } from '@/components/admin/BookingActions';
+import { DocumentsCard } from '@/components/booking/DocumentsCard';
+import { AssignmentPanel } from '@/components/admin/AssignmentPanel';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { getAdminBooking } from '@/lib/api/bookings';
 import { DraftIssues } from '@/components/booking/DraftIssues';
@@ -316,6 +318,10 @@ export default function AdminBookingDetailPage() {
               </div>
             </div>
           </section>
+
+          <AssignmentPanel bookingId={id} status={booking.status} lines={booking.vehicles ?? []} />
+
+          <DocumentsCard bookingId={id} asStaff />
 
           <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
             <SectionTitle icon={ReceiptText} title="Payment history" detail={`${payments.length} payment records`} />
