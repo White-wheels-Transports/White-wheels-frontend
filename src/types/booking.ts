@@ -170,12 +170,18 @@ export interface AdminBookingDetail {
   refunds: {
     id: string;
     reference: string;
+    paymentId: string;
+    /** Provider of the original payment: the refund goes back through it. */
+    provider: string;
     amountKobo: number;
     status: string;
     basis: string;
     reason: string;
     createdAt: string;
     processedAt: string | null;
+    checkedAt?: string | null;
+    retryOf?: string | null;
+    retriedBy?: string | null;
   }[];
   statusHistory: { from: string | null; to: string; at: string; actorId: string | null; reason: string | null }[];
   auditTrail: { id: string; event: string; actorId: string | null; metadata: Record<string, unknown>; createdAt: string }[];
