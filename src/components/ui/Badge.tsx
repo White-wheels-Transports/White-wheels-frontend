@@ -43,6 +43,9 @@ const labelMap: Record<string, string> = {
   pending_payment: 'Awaiting payment',
 };
 
+/** The word a badge shows for a role or status ("user" → "Customer"). */
+export const badgeLabel = (value: string) => labelMap[value] ?? humanize(value);
+
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: BadgeVariant;
   label?: string;
@@ -58,8 +61,7 @@ export function Badge({
   const display =
     label ??
     (children as string) ??
-    labelMap[variant as string] ??
-    humanize(variant as string);
+    badgeLabel(variant as string);
 
   return (
     <span

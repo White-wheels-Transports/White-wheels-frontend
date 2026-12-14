@@ -24,10 +24,20 @@ import {
   type ReceiptStatus,
 } from '@/lib/api/documents';
 import { INVOICE_TONE, RECEIPT_TONE, StatusPill } from '@/components/booking/DocumentsCard';
+import { CellMain, CellSub, Table, TableCard, TableMessage, TablePager, TableSkeleton, TBody, Td, Th, THead, Tr } from '@/components/ui/DataTable';
 import { formatCurrency } from '@/lib/utils';
 
 const naira = (kobo: number) => formatCurrency(kobo / 100);
 const when = (iso: string | null) => (iso ? format(new Date(iso), 'd MMM yyyy, HH:mm') : '—');
+const day = (iso: string | null) => (iso ? format(new Date(iso), 'd MMM yyyy') : '—');
+const EMAIL_TONE: Record<EmailStatus, string> = {
+  sent: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+  pending: 'border-sky-400/30 bg-sky-400/10 text-sky-200',
+  no_email: 'border-white/15 bg-white/5 text-gray-400',
+  failed: 'border-red-500/30 bg-red-500/10 text-red-300',
+};
+const iconButton =
+  'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:opacity-50';
 type Tab = 'receipts' | 'invoices' | 'jobs';
 
 export default function DocumentsPage() {
@@ -110,17 +120,6 @@ function useDownload() {
   return { busy, run };
 }
 
-function Pager({ page, totalPages, onPage }: { page: number; totalPages: number; onPage: (p: number) => void }) {
-  if (totalPages <= 1) return null;
-  return (
-    <div className="flex items-center justify-end gap-2 text-sm">
-      <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)} className="rounded-lg border border-border px-3 py-1.5 text-gray-300 disabled:opacity-40">Previous</button>
-      <span className="text-gray-500">Page {page} of {totalPages}</span>
-      <button type="button" disabled={page >= totalPages} onClick={() => onPage(page + 1)} className="rounded-lg border border-border px-3 py-1.5 text-gray-300 disabled:opacity-40">Next</button>
-    </div>
-  );
-}
-
 function Receipts() {
   const client = useQueryClient();
   const [search, setSearch] = useState('');
@@ -155,51 +154,77 @@ function Receipts() {
 
       {list.isError ? (
         <p className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm text-red-200">{extractApiError(list.error)}</p>
-      ) : list.isPending ? (
-        <div className="h-40 animate-pulse rounded-2xl bg-surface" />
-      ) : list.data.items.length === 0 ? (
-        <p className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-gray-500">No receipts match.</p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-          <table className="w-full min-w-[880px] text-left text-sm">
-            <thead className="text-[11px] uppercase tracking-wider text-gray-500">
-              <tr className="border-b border-border">
-                <th className="px-4 py-3">Receipt</th><th className="px-4 py-3">Customer</th><th className="px-4 py-3">Paid</th><th className="px-4 py-3">Balance</th><th className="px-4 py-3">Email</th><th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.items.map((r) => (
-                <tr key={r.id} className="border-b border-border/60 last:border-0">
-                  <td className="px-4 py-3 align-top">
-                    <p className="font-semibold text-white">No. {r.number}</p>
-                    <Link href={`/admin/bookings/${r.bookingId}`} className="text-xs text-gold hover:underline">{r.bookingReference}</Link>
-                    <p className="mt-1"><StatusPill tone={RECEIPT_TONE[r.status]}>{r.status === 'part_payment' ? 'Part payment' : 'Paid in full'}</StatusPill></p>
-                  </td>
-                  <td className="px-4 py-3 align-top"><p className="text-white">{r.customer.name}</p><p className="text-xs text-gray-500">{r.customer.email ?? r.customer.phone ?? '—'}</p></td>
-                  <td className="px-4 py-3 align-top"><p className="font-semibold text-white">{naira(r.amountKobo)}</p><p className="text-xs text-gray-500">{when(r.paidAt)} · {r.method}</p><p className="font-mono text-[11px] text-gray-600">{r.paymentReference}</p></td>
-                  <td className="px-4 py-3 align-top"><p className="text-white">{naira(r.balanceKobo)}</p><p className="text-xs text-gray-500">of {naira(r.totalKobo)}</p></td>
-                  <td className="px-4 py-3 align-top">
-                    <p className={r.email.status === 'failed' ? 'text-red-300' : r.email.status === 'sent' ? 'text-emerald-300' : 'text-gray-400'}>{EMAIL_STATUS_LABEL[r.email.status]}</p>
-                    {r.email.sentAt && <p className="text-xs text-gray-500">{when(r.email.sentAt)}{r.email.sends > 1 ? ` · sent ${r.email.sends}×` : ''}</p>}
-                    {r.email.lastError && r.email.status !== 'sent' && <p className="max-w-[14rem] truncate text-xs text-red-300" title={r.email.lastError}>{r.email.lastError}</p>}
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <div className="flex justify-end gap-2">
-                      {r.customer.email && (
-                        <button type="button" disabled={resend.isPending} onClick={() => resend.mutate(r.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-gray-300 hover:text-gold disabled:opacity-50"><Mail size={13} /> Resend</button>
+        <TableCard footer={list.data && <TablePager page={list.data.page} limit={list.data.limit} total={list.data.total} onPage={setPage} />}>
+          <Table minWidth={940}>
+            <THead>
+              <Th>Receipt</Th>
+              <Th>Booking</Th>
+              <Th>Customer</Th>
+              <Th align="right">Amount paid</Th>
+              <Th align="right">Balance</Th>
+              <Th>Email</Th>
+              <Th align="right"><span className="sr-only">Actions</span></Th>
+            </THead>
+            <TBody>
+              {list.isPending ? (
+                <TableSkeleton colSpan={7} />
+              ) : list.data.items.length === 0 ? (
+                <TableMessage colSpan={7}>No receipts match.</TableMessage>
+              ) : (
+                list.data.items.map((r) => (
+                  <Tr key={r.id}>
+                    <Td>
+                      <CellMain>No. {r.number}</CellMain>
+                      <CellSub className="whitespace-nowrap" title={`Paid ${when(r.paidAt)} · payment ${r.paymentReference}`}>{day(r.paidAt)}</CellSub>
+                    </Td>
+                    <Td>
+                      <Link href={`/admin/bookings/${r.bookingId}`} className="whitespace-nowrap font-semibold text-gold hover:underline">{r.bookingReference}</Link>
+                      <div className="mt-1"><StatusPill tone={RECEIPT_TONE[r.status]}>{r.status === 'part_payment' ? 'Part payment' : 'Paid in full'}</StatusPill></div>
+                    </Td>
+                    <Td className="max-w-[15rem]">
+                      <p className="truncate font-medium text-white">{r.customer.name}</p>
+                      <CellSub>{r.customer.email ?? r.customer.phone ?? '—'}</CellSub>
+                    </Td>
+                    <Td align="right" className="max-w-[12rem]">
+                      <CellMain className="tabular-nums">{naira(r.amountKobo)}</CellMain>
+                      <CellSub title={r.method}>{r.method}</CellSub>
+                    </Td>
+                    <Td align="right">
+                      {r.balanceKobo === 0 ? (
+                        <p className="whitespace-nowrap font-semibold text-emerald-300">Settled</p>
+                      ) : (
+                        <CellMain className="tabular-nums">{naira(r.balanceKobo)}</CellMain>
                       )}
-                      <button type="button" disabled={busy === r.id} onClick={() => void run(r.id, () => downloadReceipt(r, true))} className="inline-flex items-center gap-1.5 rounded-lg border border-gold/40 px-2.5 py-1.5 text-xs font-semibold text-gold hover:bg-gold/10 disabled:opacity-50">
-                        {busy === r.id ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} PDF
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      <CellSub className="whitespace-nowrap tabular-nums">of {naira(r.totalKobo)}</CellSub>
+                    </Td>
+                    <Td className="max-w-[13rem]">
+                      <StatusPill tone={EMAIL_TONE[r.email.status]}>{EMAIL_STATUS_LABEL[r.email.status]}</StatusPill>
+                      {r.email.lastError && r.email.status !== 'sent' ? (
+                        <CellSub className="text-red-300" title={r.email.lastError}>{r.email.lastError}</CellSub>
+                      ) : r.email.sentAt ? (
+                        <CellSub className="whitespace-nowrap">{when(r.email.sentAt)}{r.email.sends > 1 ? ` · ${r.email.sends}×` : ''}</CellSub>
+                      ) : null}
+                    </Td>
+                    <Td align="right">
+                      <div className="flex justify-end gap-2">
+                        {r.customer.email && (
+                          <button type="button" title={`Email again to ${r.customer.email}`} aria-label="Resend receipt" disabled={resend.isPending} onClick={() => resend.mutate(r.id)} className={`${iconButton} w-8 !px-0 border-border text-gray-300 hover:border-gold/40 hover:text-gold`}>
+                            <Mail size={14} />
+                          </button>
+                        )}
+                        <button type="button" title="Download PDF" aria-label="Download receipt PDF" disabled={busy === r.id} onClick={() => void run(r.id, () => downloadReceipt(r, true))} className={`${iconButton} border-gold/40 text-gold hover:bg-gold/10`}>
+                          {busy === r.id ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} PDF
+                        </button>
+                      </div>
+                    </Td>
+                  </Tr>
+                ))
+              )}
+            </TBody>
+          </Table>
+        </TableCard>
       )}
-      {list.data && <Pager page={list.data.page} totalPages={list.data.totalPages} onPage={setPage} />}
     </section>
   );
 }
@@ -222,40 +247,59 @@ function Invoices() {
       </SearchBar>
       {list.isError ? (
         <p className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm text-red-200">{extractApiError(list.error)}</p>
-      ) : list.isPending ? (
-        <div className="h-40 animate-pulse rounded-2xl bg-surface" />
-      ) : list.data.items.length === 0 ? (
-        <p className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-gray-500">No invoices match.</p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="text-[11px] uppercase tracking-wider text-gray-500">
-              <tr className="border-b border-border"><th className="px-4 py-3">Invoice</th><th className="px-4 py-3">Customer</th><th className="px-4 py-3">Total</th><th className="px-4 py-3">Paid / balance</th><th className="px-4 py-3">Updated</th><th className="px-4 py-3 text-right">PDF</th></tr>
-            </thead>
-            <tbody>
-              {list.data.items.map((i) => (
-                <tr key={i.id} className="border-b border-border/60 last:border-0">
-                  <td className="px-4 py-3 align-top">
-                    <p className="font-semibold text-white">{i.number}</p>
-                    <Link href={`/admin/bookings/${i.bookingId}`} className="text-xs text-gold hover:underline">{i.bookingReference}</Link>
-                    <p className="mt-1"><StatusPill tone={INVOICE_TONE[i.status]}>{INVOICE_STATUS_LABEL[i.status]}</StatusPill></p>
-                  </td>
-                  <td className="px-4 py-3 align-top"><p className="text-white">{i.customer.name}</p><p className="text-xs text-gray-500">{i.customer.email ?? i.customer.phone ?? '—'}</p></td>
-                  <td className="px-4 py-3 align-top font-semibold text-white">{naira(i.totalKobo)}</td>
-                  <td className="px-4 py-3 align-top"><p className="text-white">{naira(i.paidKobo)}</p><p className="text-xs text-gray-500">Balance {naira(i.balanceKobo)}</p></td>
-                  <td className="px-4 py-3 align-top text-xs text-gray-400">{when(i.updatedAt)}</td>
-                  <td className="px-4 py-3 text-right align-top">
-                    <button type="button" disabled={busy === i.id} onClick={() => void run(i.id, () => downloadInvoice(i, true))} className="inline-flex items-center gap-1.5 rounded-lg border border-gold/40 px-2.5 py-1.5 text-xs font-semibold text-gold hover:bg-gold/10 disabled:opacity-50">
-                      {busy === i.id ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} PDF
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TableCard footer={list.data && <TablePager page={list.data.page} limit={list.data.limit} total={list.data.total} onPage={setPage} />}>
+          <Table minWidth={900}>
+            <THead>
+              <Th>Invoice</Th>
+              <Th>Booking</Th>
+              <Th>Customer</Th>
+              <Th align="right">Total</Th>
+              <Th align="right">Paid</Th>
+              <Th align="right">Balance</Th>
+              <Th align="right"><span className="sr-only">Download</span></Th>
+            </THead>
+            <TBody>
+              {list.isPending ? (
+                <TableSkeleton colSpan={7} />
+              ) : list.data.items.length === 0 ? (
+                <TableMessage colSpan={7}>No invoices match.</TableMessage>
+              ) : (
+                list.data.items.map((i) => (
+                  <Tr key={i.id}>
+                    <Td>
+                      <CellMain>{i.number}</CellMain>
+                      <CellSub className="whitespace-nowrap">Updated {when(i.updatedAt)}</CellSub>
+                    </Td>
+                    <Td>
+                      <Link href={`/admin/bookings/${i.bookingId}`} className="whitespace-nowrap font-semibold text-gold hover:underline">{i.bookingReference}</Link>
+                      <div className="mt-1"><StatusPill tone={INVOICE_TONE[i.status]}>{INVOICE_STATUS_LABEL[i.status]}</StatusPill></div>
+                    </Td>
+                    <Td className="max-w-[15rem]">
+                      <p className="truncate font-medium text-white">{i.customer.name}</p>
+                      <CellSub>{i.customer.email ?? i.customer.phone ?? '—'}</CellSub>
+                    </Td>
+                    <Td align="right"><CellMain className="tabular-nums">{naira(i.totalKobo)}</CellMain></Td>
+                    <Td align="right"><p className="whitespace-nowrap tabular-nums text-white">{naira(i.paidKobo)}</p></Td>
+                    <Td align="right">
+                      {i.balanceKobo === 0 ? (
+                        <p className="whitespace-nowrap font-semibold text-emerald-300">Settled</p>
+                      ) : (
+                        <p className="whitespace-nowrap font-semibold tabular-nums text-amber-300">{naira(i.balanceKobo)}</p>
+                      )}
+                    </Td>
+                    <Td align="right">
+                      <button type="button" title="Download PDF" aria-label="Download invoice PDF" disabled={busy === i.id} onClick={() => void run(i.id, () => downloadInvoice(i, true))} className={`${iconButton} border-gold/40 text-gold hover:bg-gold/10`}>
+                        {busy === i.id ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} PDF
+                      </button>
+                    </Td>
+                  </Tr>
+                ))
+              )}
+            </TBody>
+          </Table>
+        </TableCard>
       )}
-      {list.data && <Pager page={list.data.page} totalPages={list.data.totalPages} onPage={setPage} />}
     </section>
   );
 }

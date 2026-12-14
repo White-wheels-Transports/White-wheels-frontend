@@ -17,6 +17,7 @@ import {
   type PricingRuleInput,
 } from '@/lib/api/pricing';
 import { useAuthStore } from '@/store/auth';
+import { Table, TableCard, TableMessage, TBody, Td, Th, THead, Tr } from '@/components/ui/DataTable';
 
 type RateDraft = Record<string, string>;
 const RATE_FIELDS: { key: keyof PricingRuleInput; label: string; step?: string; max?: string }[] = [
@@ -259,27 +260,40 @@ export default function PricingManagementPage() {
         ) : distances.isError ? (
           <p className="mt-4 rounded-xl border border-red-400/20 p-4 text-sm text-red-200">Unable to load distances: {extractApiError(distances.error)}</p>
         ) : (
-          <div className="mt-3 overflow-hidden rounded-xl border border-border">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-surface-raised text-xs uppercase tracking-wide text-gray-500"><tr><th className="px-2.5 py-3 sm:px-4">Origin</th><th className="px-2.5 py-3 sm:px-4">Destination</th><th className="px-2.5 py-3 sm:px-4">Distance</th><th className="hidden px-4 py-3 sm:table-cell">Source</th></tr></thead>
-              <tbody className="divide-y divide-border">
+          <TableCard
+            className="mt-3"
+            footer={
+              visibleDistances.length > shown && (
+                <button type="button" onClick={() => setShown((n) => n + 50)} className="block w-full border-t border-border bg-surface-raised/50 px-4 py-3 text-sm font-semibold text-gold hover:bg-surface-raised">
+                  Show more ({visibleDistances.length - shown} left)
+                </button>
+              )
+            }
+          >
+            <Table>
+              <THead>
+                <Th>Origin</Th>
+                <Th>Destination</Th>
+                <Th align="right">Distance</Th>
+                <Th className="hidden sm:table-cell">Source</Th>
+              </THead>
+              <TBody>
                 {visibleDistances.slice(0, shown).map((distance) => (
-                  <tr key={`${distance.originState}-${distance.destinationState}`} className="text-gray-300">
-                    <td className="px-2.5 py-3 sm:px-4">{stateName(distance.originState)}</td>
-                    <td className="px-2.5 py-3 sm:px-4">{stateName(distance.destinationState)}</td>
-                    <td className="px-2.5 py-3 sm:px-4 font-semibold text-white">{distance.distanceKm.toLocaleString()} km</td>
-                    <td className="hidden px-4 py-3 text-xs text-gray-500 sm:table-cell">{distance.approximate ? 'Seed estimate' : 'Admin verified'}</td>
-                  </tr>
+                  <Tr key={`${distance.originState}-${distance.destinationState}`}>
+                    <Td className="text-gray-300">{stateName(distance.originState)}</Td>
+                    <Td className="text-gray-300">{stateName(distance.destinationState)}</Td>
+                    <Td align="right" className="whitespace-nowrap font-semibold tabular-nums text-white">{distance.distanceKm.toLocaleString()} km</Td>
+                    <Td className="hidden sm:table-cell">
+                      <span className={distance.approximate ? 'text-xs text-gray-500' : 'text-xs font-semibold text-emerald-300'}>
+                        {distance.approximate ? 'Seed estimate' : 'Admin verified'}
+                      </span>
+                    </Td>
+                  </Tr>
                 ))}
-                {!visibleDistances.length && <tr><td colSpan={4} className="px-4 py-8 text-center text-sm text-gray-500">No matching distance rows.</td></tr>}
-              </tbody>
-            </table>
-            {visibleDistances.length > shown && (
-              <button type="button" onClick={() => setShown((n) => n + 50)} className="block w-full border-t border-border bg-surface-raised/50 px-4 py-3 text-sm font-semibold text-gold hover:bg-surface-raised">
-                Show more ({visibleDistances.length - shown} left)
-              </button>
-            )}
-          </div>
+                {!visibleDistances.length && <TableMessage colSpan={4}>No matching routes.</TableMessage>}
+              </TBody>
+            </Table>
+          </TableCard>
         )}
       </section>
     </div>

@@ -4,6 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import type { StateOption } from '@/lib/api/pricing';
 import type { SettingKey } from '@/lib/api/operations';
+import { Table, TableCard, TBody, Th, THead } from '@/components/ui/DataTable';
 
 type SettingsValue = Record<string, unknown>;
 
@@ -750,21 +751,19 @@ function PermissionsEditor({ value, update }: { value: SettingsValue; update: (k
   return (
     <div className="space-y-4">
       <Section title="Who can do what" description="Choose which back-office roles can use each part of the platform. Admins keep access to platform settings to prevent lockout.">
-        <div>
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border text-xs uppercase tracking-wide text-gray-500">
-                <th scope="col" className="py-3 pr-2 font-medium sm:pr-4">Access</th>
-                {roles.map((role) => <th key={role.value} scope="col" className="w-14 px-1 py-3 text-center text-[10px] font-medium sm:w-24 sm:px-3 sm:text-xs">{role.label}</th>)}
-              </tr>
-            </thead>
-            <tbody>
+        <TableCard>
+          <Table>
+            <THead>
+              <Th>Access</Th>
+              {roles.map((role) => <Th key={role.value} align="center" className="w-14 !px-1 sm:w-24 sm:!px-3">{role.label}</Th>)}
+            </THead>
+            <TBody>
               {permissionGroups.map((group) => (
                 <PermissionGroupRows key={group.label} group={group} permissions={asRecord(value)} update={update} />
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TBody>
+          </Table>
+        </TableCard>
       </Section>
     </div>
   );
@@ -781,14 +780,14 @@ function PermissionGroupRows({
 }) {
   return (
     <>
-      <tr className="border-b border-border/70 bg-surface/50">
-        <th colSpan={4} scope="colgroup" className="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-gold">{group.label}</th>
+      <tr className="bg-surface-raised/30">
+        <th colSpan={4} scope="colgroup" className="px-5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-gold">{group.label}</th>
       </tr>
       {group.permissions.map((permission) => {
         const assigned = asStringArray(permissions[permission.key]);
         return (
-          <tr key={permission.key} className="border-b border-border/50 last:border-0">
-            <th scope="row" className="py-3 pr-2 font-normal sm:pr-4">
+          <tr key={permission.key} className="transition-colors hover:bg-white/[0.025]">
+            <th scope="row" className="py-3 pl-5 pr-2 text-left font-normal sm:pr-4">
               <span className="block text-sm font-medium text-white">{permission.label}</span>
               <span className="mt-0.5 block text-xs text-gray-500">{permission.description}</span>
             </th>
@@ -796,7 +795,7 @@ function PermissionGroupRows({
               const checked = assigned.includes(role.value);
               const protectedAdminAccess = role.value === 'admin' && checked && ['settings:read', 'settings:manage'].includes(permission.key);
               return (
-                <td key={role.value} className="px-1 py-3 text-center sm:px-3">
+                <td key={role.value} className="px-1 py-3 text-center last:pr-5 sm:px-3">
                   <input
                     type="checkbox"
                     checked={checked}

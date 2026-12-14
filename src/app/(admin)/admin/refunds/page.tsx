@@ -1,19 +1,27 @@
 'use client';
 
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { AlertTriangle, CheckCircle2, Clock3, HandCoins, Landmark } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock3, HandCoins, Landmark, Search } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
-import { formatCurrency } from '@/lib/utils';
+import { cn, formatCurrency } from '@/lib/utils';
+import { extractApiError } from '@/lib/api/client';
 import {
+  basisName,
   channelName,
+  listRefunds,
   listRefundsNeedingAttention,
   providerName,
   refundKeys,
   type AttentionRefund,
+  type RefundHistoryQuery,
+  type RefundStatus,
 } from '@/lib/api/refunds';
-import { RefundActions, RefundStatusBadge } from '@/components/admin/RefundActions';
+import { REFUND_STATUS_LABEL, REFUND_STATUS_STYLE, RefundActions, RefundStatusBadge } from '@/components/admin/RefundActions';
+import { badgeLabel } from '@/components/ui/Badge';
+import { CellMain, CellSub, Table, TableCard, TableMessage, TablePager, TableSkeleton, TBody, Td, Th, THead, Tr } from '@/components/ui/DataTable';
 
 const PROBLEM: Record<AttentionRefund['problem'], { title: string; help: string; icon: typeof AlertTriangle; tone: string }> = {
   failed: {
@@ -110,35 +118,219 @@ function RefundCard({ refund, privileged }: { refund: AttentionRefund; privilege
   );
 }
 
+type Tab = 'attention' | 'all';
+
 export default function AdminRefundsPage() {
-  const role = useAuthStore((state) => state.user?.role);
-  const privileged = role === 'admin' || role === 'sub_admin';
-  const { data, isLoading, isError } = useQuery({
+  const [tab, setTab] = useState<Tab>('attention');
+  const attention = useQuery({
     queryKey: refundKeys.attention,
     queryFn: listRefundsNeedingAttention,
     refetchInterval: 60_000,
   });
+  const open = attention.data?.length ?? 0;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="mx-auto max-w-6xl space-y-5">
       <div>
-        <h1 className="text-xl font-black text-white">Refunds needing attention</h1>
-        <p className="mt-1 text-sm text-gray-400">
-          Refunds go back through the provider that took the payment. Pending ones are re-checked with the provider
-          automatically; anything that fails, stalls or must be paid by hand shows up here.
+        <h1 className="text-2xl font-black text-white">Refunds</h1>
+        <p className="mt-1 max-w-3xl text-sm text-gray-400">
+          Refunds go back through the provider that took the payment and are re-checked with it automatically. Anything
+          that fails, stalls or must be paid by hand needs a person; every refund ever issued is kept under All refunds.
         </p>
       </div>
 
+      <div className="flex gap-1 rounded-xl border border-border bg-surface p-1 text-sm">
+        {(
+          [
+            ['attention', open ? `Needs attention (${open})` : 'Needs attention'],
+            ['all', 'All refunds'],
+          ] as [Tab, string][]
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setTab(value)}
+            className={cn(
+              'flex-1 rounded-lg px-3 py-2 font-semibold transition-colors',
+              tab === value ? 'bg-gold text-black' : value === 'attention' && open ? 'text-amber-300 hover:text-amber-200' : 'text-gray-400 hover:text-white',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'attention' ? <AttentionList query={attention} /> : <History />}
+    </div>
+  );
+}
+
+function AttentionList({ query }: { query: UseQueryResult<AttentionRefund[]> }) {
+  const role = useAuthStore((state) => state.user?.role);
+  const privileged = role === 'admin' || role === 'sub_admin';
+  const { data, isLoading, isError } = query;
+  return (
+    <div className="space-y-4">
       {isLoading && <div className="h-40 animate-pulse rounded-2xl border border-border bg-surface" />}
       {isError && <p className="rounded-2xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-200">Could not load refunds. Try again shortly.</p>}
       {data && data.length === 0 && (
         <div className="flex flex-col items-center rounded-2xl border border-border bg-surface px-6 py-14 text-center">
           <CheckCircle2 size={28} className="text-green-400" />
           <p className="mt-3 font-semibold text-white">All refunds are on track</p>
-          <p className="mt-1 text-sm text-gray-500">Nothing needs a person right now.</p>
+          <p className="mt-1 text-sm text-gray-500">Nothing needs a person right now. Past refunds are under All refunds.</p>
         </div>
       )}
       {data?.map((refund) => <RefundCard key={refund.id} refund={refund} privileged={privileged} />)}
     </div>
+  );
+}
+
+const STATUSES: RefundStatus[] = ['processed', 'pending', 'pending_manual', 'failed'];
+const fieldClass = 'rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-white placeholder:text-gray-600';
+
+function History() {
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<RefundStatus | ''>('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [page, setPage] = useState(1);
+  const q: RefundHistoryQuery = {
+    page,
+    limit: 20,
+    status,
+    search: search.trim(),
+    // Whole days in the admin's local time.
+    from: from ? new Date(`${from}T00:00:00`).toISOString() : '',
+    to: to ? new Date(`${to}T23:59:59.999`).toISOString() : '',
+  };
+  const list = useQuery({ queryKey: refundKeys.history(q), queryFn: () => listRefunds(q), placeholderData: keepPreviousData });
+  const reset = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setPage(1);
+  };
+
+  return (
+    <section className="space-y-4">
+      {/* Totals per status; click one to filter by it. */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {STATUSES.map((s) => {
+          const t = list.data?.summary[s];
+          const active = status === s;
+          return (
+            <button
+              key={s}
+              type="button"
+              onClick={() => reset(setStatus)(active ? '' : s)}
+              className={cn(
+                'rounded-2xl border bg-surface p-4 text-left transition-colors',
+                active ? 'border-gold/60 ring-1 ring-gold/40' : 'border-border hover:border-gold/30',
+              )}
+            >
+              <span className={cn('inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold', REFUND_STATUS_STYLE[s])}>{REFUND_STATUS_LABEL[s]}</span>
+              <p className="mt-2 text-lg font-black tabular-nums text-white">{t ? formatCurrency(t.amountKobo / 100) : '—'}</p>
+              <p className="text-xs text-gray-500">{t ? `${t.count} refund${t.count === 1 ? '' : 's'}` : ' '}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 lg:flex">
+        <label className="relative col-span-2 lg:flex-1">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+          <input
+            value={search}
+            onChange={(e) => reset(setSearch)(e.target.value)}
+            placeholder="Refund or provider reference, booking reference or customer"
+            className={cn(fieldClass, 'w-full pl-9')}
+          />
+        </label>
+        <select value={status} onChange={(e) => reset(setStatus)(e.target.value as RefundStatus | '')} className={cn(fieldClass, 'col-span-2 lg:w-44')} aria-label="Status">
+          <option value="">Any status</option>
+          {STATUSES.map((s) => <option key={s} value={s}>{REFUND_STATUS_LABEL[s]}</option>)}
+        </select>
+        <label className="relative">
+          <span className="pointer-events-none absolute left-3 top-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500">From</span>
+          <input type="date" value={from} max={to || undefined} onChange={(e) => reset(setFrom)(e.target.value)} className={cn(fieldClass, 'w-full pb-1.5 pt-4 lg:w-40')} aria-label="Requested from" />
+        </label>
+        <label className="relative">
+          <span className="pointer-events-none absolute left-3 top-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500">To</span>
+          <input type="date" value={to} min={from || undefined} onChange={(e) => reset(setTo)(e.target.value)} className={cn(fieldClass, 'w-full pb-1.5 pt-4 lg:w-40')} aria-label="Requested to" />
+        </label>
+      </div>
+
+      {list.isError ? (
+        <p className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm text-red-200">{extractApiError(list.error)}</p>
+      ) : (
+        <TableCard footer={list.data && <TablePager page={list.data.page} limit={list.data.limit} total={list.data.total} onPage={setPage} />}>
+          <Table minWidth={980}>
+            <THead>
+              <Th>Refund</Th>
+              <Th>Booking</Th>
+              <Th align="right">Amount</Th>
+              <Th>Status</Th>
+              <Th>Reason</Th>
+              <Th>Issued by</Th>
+            </THead>
+            <TBody>
+              {list.isPending ? (
+                <TableSkeleton colSpan={6} />
+              ) : list.data.items.length === 0 ? (
+                <TableMessage colSpan={6}>No refunds match.</TableMessage>
+              ) : (
+                list.data.items.map((r) => {
+                  const pay = r.payment;
+                  const method = pay ? (pay.provider === 'offline' ? channelName(pay.offlineMethod) : channelName(pay.channel)) : null;
+                  return (
+                    <Tr key={r.id}>
+                      <Td>
+                        <CellMain mono>{r.reference}</CellMain>
+                        <CellSub className="whitespace-nowrap">Requested {when(r.createdAt)}</CellSub>
+                      </Td>
+                      <Td className="max-w-[14rem]">
+                        <Link href={`/admin/bookings/${r.booking.id}`} className="whitespace-nowrap font-semibold text-gold hover:underline">
+                          {r.booking.reference || r.booking.id.slice(-6)}
+                        </Link>
+                        <CellSub>{r.booking.customerName || '—'}</CellSub>
+                      </Td>
+                      <Td align="right">
+                        <CellMain className="tabular-nums">{formatCurrency(r.amountKobo / 100)}</CellMain>
+                        <CellSub className="whitespace-nowrap" title={pay ? `Payment ${pay.reference}` : undefined}>
+                          {providerName(r.provider)}{method ? ` · ${method}` : ''}
+                        </CellSub>
+                      </Td>
+                      <Td>
+                        <RefundStatusBadge refund={r} />
+                        <CellSub className="whitespace-nowrap" title={r.providerRefundReference ? `${providerName(r.provider)} refund id ${r.providerRefundReference}` : undefined}>
+                          {r.status === 'processed'
+                            ? `Paid ${when(r.processedAt)}`
+                            : r.status === 'pending'
+                              ? `Checked ${when(r.checkedAt ?? null)}`
+                              : r.retryOf
+                                ? 'Retry of an earlier refund'
+                                : r.providerRefundReference
+                                  ? `Ref ${r.providerRefundReference}`
+                                  : ' '}
+                        </CellSub>
+                      </Td>
+                      <Td className="max-w-[14rem]">
+                        <p className="truncate text-white">
+                          {basisName(r.basis)}
+                          {r.basis === 'policy' && r.policyPercent !== null && r.policyPercent !== undefined ? ` · ${r.policyPercent}%` : ''}
+                        </p>
+                        <CellSub title={r.reason}>{r.reason}</CellSub>
+                      </Td>
+                      <Td>
+                        <p className="whitespace-nowrap text-white">{r.initiatedBy?.name ?? 'System'}</p>
+                        <CellSub>{r.initiatedBy ? (r.initiatedBy.role ? badgeLabel(r.initiatedBy.role) : '—') : 'Automatic'}</CellSub>
+                      </Td>
+                    </Tr>
+                  );
+                })
+              )}
+            </TBody>
+          </Table>
+        </TableCard>
+      )}
+    </section>
   );
 }

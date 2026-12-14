@@ -13,14 +13,14 @@ import {
   type StaffRefund,
 } from '@/lib/api/refunds';
 
-const STATUS_STYLE: Record<string, string> = {
+export const REFUND_STATUS_STYLE: Record<string, string> = {
   processed: 'border-green-500/30 bg-green-500/10 text-green-300',
   pending: 'border-sky-400/30 bg-sky-400/10 text-sky-200',
   pending_manual: 'border-gold/30 bg-gold/10 text-gold',
   failed: 'border-red-400/30 bg-red-400/10 text-red-300',
 };
 
-const STATUS_LABEL: Record<string, string> = {
+export const REFUND_STATUS_LABEL: Record<string, string> = {
   processed: 'Refunded',
   pending: 'With provider',
   pending_manual: 'To pay by hand',
@@ -28,9 +28,9 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function RefundStatusBadge({ refund }: { refund: StaffRefund }) {
-  const label = refund.status === 'failed' && refund.retriedBy ? 'Failed · retried' : (STATUS_LABEL[refund.status] ?? refund.status);
+  const label = refund.status === 'failed' && refund.retriedBy ? 'Failed · retried' : (REFUND_STATUS_LABEL[refund.status] ?? refund.status);
   return (
-    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[refund.status] ?? 'border-border text-gray-400'}`}>
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${REFUND_STATUS_STYLE[refund.status] ?? 'border-border text-gray-400'}`}>
       {label}
     </span>
   );
@@ -54,7 +54,7 @@ export function RefundActions({
   const client = useQueryClient();
   const done = (message: string) => () => {
     toast.success(message);
-    void client.invalidateQueries({ queryKey: refundKeys.attention });
+    void client.invalidateQueries({ queryKey: refundKeys.all });
     onChanged?.();
   };
   const onError = (error: unknown) => toast.error(extractApiError(error));

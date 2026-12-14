@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { PasswordStrength } from '@/components/auth/PasswordStrength';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/password';
 import { Modal } from '@/components/ui/Modal';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { Table, TableCard, TableMessage, TablePager, TableSkeleton, TBody, Td, Th, THead, Tr } from '@/components/ui/DataTable';
 import { useAuthStore } from '@/store/auth';
 import type { User, UserRole, UserStatus } from '@/types/user';
 import toast from 'react-hot-toast';
@@ -167,115 +167,70 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
-      {/* Table */}
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xl shadow-black/10">
-        <div>
-          <table className="w-full text-left text-sm text-white">
-            <thead className="border-b border-border bg-surface-raised/70 text-[11px] uppercase tracking-wider text-gray-500">
-              <tr>
-                <th className="px-3 py-4 sm:px-5">Account</th>
-                <th className="hidden px-5 py-4 lg:table-cell">Phone</th>
-                <th className="hidden px-5 py-4 sm:table-cell">Role</th>
-                <th className="px-3 py-4 sm:px-5">Status</th>
-                <th className="hidden px-5 py-4 xl:table-cell">Joined</th>
-                <th className="px-3 py-4 text-right sm:px-5">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {isLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i} className="animate-pulse">
-                    <td colSpan={6} className="px-5 py-4">
-                      <Skeleton className="h-6 w-full" />
-                    </td>
-                  </tr>
-                ))
-              ) : data?.items?.length ? (
-                data.items.map((u: User) => (
-                  <tr key={u.id} className="transition-colors hover:bg-surface-raised/50">
-                    <td className="min-w-0 px-3 py-4 sm:px-5">
-                      <div className="break-words font-semibold text-white">{u.fullName}</div>
-                      <div className="mt-0.5 break-all text-xs text-gray-500">{u.email}</div>
-                      <div className="mt-1 text-xs text-gray-500 lg:hidden">{u.phone || 'No phone'}</div>
-                      <div className="mt-1.5 sm:hidden"><Badge variant={u.role} /></div>
-                    </td>
-                    <td className="hidden px-5 py-4 text-gray-400 lg:table-cell">
-                      {u.phone || '—'}
-                    </td>
-                    <td className="hidden px-5 py-4 sm:table-cell">
-                      <Badge variant={u.role} />
-                    </td>
-                    <td className="px-3 py-4 sm:px-5">
-                      <Badge variant={u.status} />
-                    </td>
-                    <td className="hidden px-5 py-4 text-xs text-gray-500 xl:table-cell">
-                      {new Date(u.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </td>
-                    <td className="px-3 py-4 text-right sm:px-5"><div className="flex flex-col items-end gap-2 sm:flex-row sm:justify-end sm:gap-3">
+      <TableCard footer={data && <TablePager page={page} limit={10} total={data.total} onPage={setPage} />}>
+        <Table>
+          <THead>
+            <Th>Account</Th>
+            <Th className="hidden lg:table-cell">Phone</Th>
+            <Th className="hidden sm:table-cell">Role</Th>
+            <Th>Status</Th>
+            <Th className="hidden xl:table-cell">Joined</Th>
+            <Th align="right"><span className="sr-only">Actions</span></Th>
+          </THead>
+          <TBody>
+            {isLoading ? (
+              <TableSkeleton colSpan={6} />
+            ) : data?.items?.length ? (
+              data.items.map((u: User) => (
+                <Tr key={u.id}>
+                  <Td className="min-w-0">
+                    <p className="break-words font-semibold text-white">{u.fullName}</p>
+                    <p className="mt-0.5 break-all text-xs text-gray-500">{u.email}</p>
+                    <p className="mt-1 text-xs text-gray-500 lg:hidden">{u.phone || 'No phone'}</p>
+                    <div className="mt-1.5 sm:hidden"><Badge variant={u.role} /></div>
+                  </Td>
+                  <Td className="hidden whitespace-nowrap text-gray-400 lg:table-cell">{u.phone || '—'}</Td>
+                  <Td className="hidden sm:table-cell"><Badge variant={u.role} /></Td>
+                  <Td><Badge variant={u.status} /></Td>
+                  <Td className="hidden whitespace-nowrap text-xs text-gray-500 xl:table-cell">
+                    {new Date(u.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </Td>
+                  <Td align="right">
+                    <div className="flex flex-col items-end gap-2 sm:flex-row sm:justify-end">
                       {isAdmin && (
                         <button
+                          type="button"
                           onClick={() => {
                             setSelectedUser(u);
                             setNewRole(u.role);
                             setIsRoleModalOpen(true);
                           }}
-                          className="text-xs font-semibold text-gold hover:underline"
+                          className="inline-flex h-8 items-center rounded-lg border border-gold/40 px-3 text-xs font-semibold text-gold transition-colors hover:bg-gold/10"
                         >
                           Role
                         </button>
                       )}
                       <button
+                        type="button"
                         onClick={() => {
                           setSelectedUser(u);
                           setNewStatus(u.status);
                           setIsStatusModalOpen(true);
                         }}
-                        className="text-xs font-semibold text-gray-400 hover:text-white hover:underline"
+                        className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs font-semibold text-gray-300 transition-colors hover:border-gold/40 hover:text-white"
                       >
                         Access
                       </button>
                     </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-white/40">
-                    No users found matching current filters.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        {data && data.total > 10 && (
-          <div className="flex items-center justify-between border-t border-border px-6 py-4">
-            <span className="text-xs text-white/40">
-              Showing page {page} of {Math.ceil(data.total / 10)}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page * 10 >= data.total}
-                onClick={() => setPage(page + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
+                  </Td>
+                </Tr>
+              ))
+            ) : (
+              <TableMessage colSpan={6}>No users match these filters.</TableMessage>
+            )}
+          </TBody>
+        </Table>
+      </TableCard>
 
       {/* Role Change Modal */}
       <Modal
