@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  CreditCard,
   IdCard,
   ScrollText,
   CircleDollarSign,
@@ -42,6 +43,7 @@ const ADMIN_NAV = [
   { label: 'Booking requests', href: '/admin/bookings', icon: ClipboardList },
   { label: 'Messages', href: '/admin/chat', icon: MessageCircle },
   { label: 'Courier requests', href: '/admin/courier', icon: Package },
+  { label: 'Payments', href: '/admin/payments', icon: CreditCard },
   { label: 'Refunds', href: '/admin/refunds', icon: ReceiptText },
   { label: 'Receipts & invoices', href: '/admin/documents', icon: FileText },
   { label: 'Drivers & vehicles', href: '/admin/drivers', icon: IdCard },
@@ -55,6 +57,7 @@ const ADMIN_NAV = [
 function pageTitle(pathname: string) {
   if (pathname.startsWith('/admin/chat')) return 'Customer messages';
   if (pathname.startsWith('/admin/courier')) return 'Courier requests';
+  if (pathname.startsWith('/admin/payments')) return 'Payments';
   if (pathname.startsWith('/admin/refunds')) return 'Refunds';
   if (pathname.startsWith('/admin/documents')) return 'Receipts & invoices';
   if (pathname.startsWith('/admin/drivers')) return 'Drivers & vehicles';
