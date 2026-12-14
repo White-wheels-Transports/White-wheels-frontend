@@ -19,21 +19,10 @@ import { extractApiError } from '@/lib/api/client';
 import { ROUTES } from '@/lib/constants';
 import { formatCurrency } from '@/lib/utils';
 import { fleetLabel } from '@/lib/fleet';
-import type { Booking } from '@/types/booking';
+import { BookingStatusPill } from '@/components/ui/BookingStatusPill';
 
 const FILTERS = ['All', 'Active', 'Completed', 'Cancelled'] as const;
 type BookingFilter = (typeof FILTERS)[number];
-
-const STATUS_STYLES: Record<Booking['status'], string> = {
-  draft: 'bg-gray-400/10 text-gray-300',
-  pending_payment: 'bg-yellow-400/10 text-yellow-300',
-  partially_paid: 'bg-orange-400/10 text-orange-300',
-  confirmed: 'bg-blue-400/10 text-blue-300',
-  in_progress: 'bg-gold/10 text-gold',
-  completed: 'bg-green-400/10 text-green-300',
-  cancelled: 'bg-red-400/10 text-red-300',
-  expired: 'bg-gray-400/10 text-gray-400',
-};
 
 function formatBookingDate(value: string | null) {
   if (!value) return 'Date to be confirmed';
@@ -189,9 +178,7 @@ export default function BookingsPage() {
                           Booked for you
                         </span>
                       )}
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${STATUS_STYLES[booking.status]}`}>
-                        {booking.status.replaceAll('_', ' ')}
-                      </span>
+                      <BookingStatusPill status={booking.status} />
                       {booking.totalAmount > 0 && (
                         <span className="text-sm font-semibold text-gray-300">
                           {formatCurrency(booking.totalAmount / 100)}

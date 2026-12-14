@@ -18,7 +18,6 @@ import {
   ShieldAlert,
   Users,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/Badge';
 import { BookingActions } from '@/components/admin/BookingActions';
 import { DocumentsCard } from '@/components/booking/DocumentsCard';
 import { AssignmentPanel } from '@/components/admin/AssignmentPanel';
@@ -29,6 +28,8 @@ import { extractApiError } from '@/lib/api/client';
 import { formatCurrency } from '@/lib/utils';
 import { fleetLabel } from '@/lib/fleet';
 import { tripTypeLabel } from '@/types/booking';
+import { BookingStatusPill } from '@/components/ui/BookingStatusPill';
+import { bookingStatusLabel, humanize, paymentStatusLabel, titleCase } from '@/lib/status';
 
 function formatDate(value: string | null) {
   if (!value) return 'Not provided';
@@ -118,7 +119,7 @@ export default function AdminBookingDetailPage() {
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold">Booking record</p>
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">{booking.reference}</h1>
-              <Badge variant={booking.status} />
+              <BookingStatusPill status={booking.status} />
             </div>
             <p className="mt-2 text-sm text-gray-400">
               Received {formatDate(booking.createdAt)} · {booking.type === 'courier' ? 'Courier request' : 'Ride request'}
@@ -126,7 +127,7 @@ export default function AdminBookingDetailPage() {
           </div>
           <div className="rounded-2xl border border-border bg-surface-raised/60 px-5 py-4 sm:min-w-56">
             <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Payment status</p>
-            <p className="mt-2 text-lg font-bold capitalize text-white">{booking.paymentStatus.replaceAll('_', ' ')}</p>
+            <p className="mt-2 text-lg font-bold text-white">{paymentStatusLabel(booking.paymentStatus)}</p>
             <p className="mt-1 text-xs text-gray-500">
               {booking.totalAmount > 0 ? `${formatCurrency(booking.amountPaid / 100)} paid` : 'No quote yet'}
               {booking.balanceDue > 0 ? ` · ${formatCurrency(booking.balanceDue / 100)} due` : ''}
@@ -146,14 +147,14 @@ export default function AdminBookingDetailPage() {
                   <div className="flex gap-2">
                     <MapPin size={15} className="mt-0.5 shrink-0 text-emerald-400" />
                     <div className="min-w-0">
-                      <p className="text-xs text-gray-500">Pickup · {booking.originState || 'State not set'}</p>
+                      <p className="text-xs text-gray-500">Pickup · {booking.originState ? titleCase(booking.originState) : 'State not set'}</p>
                       <p className="mt-1 break-words text-sm font-medium text-white">{booking.pickupLocation || 'Address not provided'}</p>
                     </div>
                   </div>
                   <div className="flex gap-2">
                     <MapPin size={15} className="mt-0.5 shrink-0 text-gold" />
                     <div className="min-w-0">
-                      <p className="text-xs text-gray-500">Destination · {booking.destinationState || 'State not set'}</p>
+                      <p className="text-xs text-gray-500">Destination · {booking.destinationState ? titleCase(booking.destinationState) : 'State not set'}</p>
                       <p className="mt-1 break-words text-sm font-medium text-white">{booking.dropoffLocation || 'Address not provided'}</p>
                     </div>
                   </div>
@@ -241,21 +242,21 @@ export default function AdminBookingDetailPage() {
                     <Clock3 size={14} />
                   </span>
                   <div className="min-w-0 flex-1 border-b border-border pb-3">
-                    <p className="text-sm font-medium capitalize text-white">
-                      {event.from ? `${event.from.replaceAll('_', ' ')} → ` : ''}{event.to.replaceAll('_', ' ')}
+                    <p className="text-sm font-medium text-white">
+                      {event.from ? `${bookingStatusLabel(event.from)} → ` : ''}{bookingStatusLabel(event.to)}
                     </p>
                     {event.reason && <p className="mt-1 text-xs text-gray-400">{event.reason}</p>}
                     <p className="mt-1 text-xs text-gray-500">{formatDate(event.at)}</p>
                   </div>
                 </li>
               ))}
-              {auditTrail.map((event) => (
+              {auditTrail.filter((event) => event.event !== 'bookings.status_changed').map((event) => (
                 <li key={event.id} className="flex gap-3">
                   <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-raised text-gray-400">
                     <FileClock size={14} />
                   </span>
                   <div className="min-w-0 flex-1 border-b border-border pb-3">
-                    <p className="break-all text-sm font-medium text-gray-200">{event.event.replaceAll('.', ' ')}</p>
+                    <p className="break-words text-sm text-gray-200" title={event.event}>{event.sentence ?? humanize(event.event.replace('.', ' · '))}</p>
                     <p className="mt-1 text-xs text-gray-500">{formatDate(event.createdAt)}</p>
                   </div>
                 </li>

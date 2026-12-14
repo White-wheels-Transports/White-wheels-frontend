@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleDollarSign, CreditCard, FileEdit, ReceiptText, RefreshCw, ShieldAlert } from 'lucide-react';
+import { CircleDollarSign, CreditCard, FileEdit, ReceiptText, RefreshCw, ShieldAlert, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { FleetPicker } from '@/components/booking/FleetPicker';
@@ -22,6 +22,7 @@ import { useAuthStore } from '@/store/auth';
 import { providerName } from '@/lib/api/refunds';
 import { formatCurrency } from '@/lib/utils';
 import { RefundActions, RefundStatusBadge } from './RefundActions';
+import { bookingStatusLabel } from '@/lib/status';
 
 function localDateTime(value: string | null) {
   if (!value) return '';
@@ -173,11 +174,33 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
       )}
 
       {canChangeStatus && (
-        <form onSubmit={(event) => { event.preventDefault(); changeStatus.mutate(); }} className="grid gap-3 border-t border-border pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:items-end">
-          <label className="text-xs text-gray-400">Set status<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white">{statusOptions.map((item) => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}</select></label>
-          <label className="text-xs text-gray-400">Reason<input required minLength={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Add a reason for the audit record" className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
-          {status === 'cancelled' && privileged && <label className="text-xs text-gray-400">Refund override (NGN, optional)<input type="number" min="0" step="0.01" value={refundOverride} onChange={(event) => setRefundOverride(event.target.value)} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>}
-          <button type="submit" disabled={changeStatus.isPending} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{changeStatus.isPending ? 'Updating…' : status === 'cancelled' ? 'Cancel booking' : 'Update status'}</button>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (status === 'cancelled' && !window.confirm(`Cancel booking ${booking.reference}? The customer is told and any refund follows the policy.`)) return;
+            changeStatus.mutate();
+          }}
+          className="space-y-3 border-t border-border pt-4"
+        >
+          {statusOptions.length > 1 ? (
+            <div className="flex items-center gap-2"><RefreshCw size={15} className="text-gold" /><h3 className="text-sm font-semibold text-white">Move the trip along</h3></div>
+          ) : (
+            <div className="flex items-center gap-2"><XCircle size={15} className="text-red-300" /><h3 className="text-sm font-semibold text-white">Cancel this booking</h3></div>
+          )}
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] sm:items-end">
+            {statusOptions.length > 1 && (
+              <label className="text-xs text-gray-400">New status<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white">{statusOptions.map((item) => <option key={item} value={item}>{bookingStatusLabel(item)}</option>)}</select></label>
+            )}
+            <label className={`text-xs text-gray-400 ${statusOptions.length > 1 ? '' : 'sm:col-span-2'}`}>Reason<input required minLength={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Add a reason for the audit record" className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
+            {status === 'cancelled' && privileged && <label className="text-xs text-gray-400">Refund override (NGN, optional)<input type="number" min="0" step="0.01" value={refundOverride} onChange={(event) => setRefundOverride(event.target.value)} placeholder="Leave empty to follow the policy" className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>}
+          </div>
+          <button
+            type="submit"
+            disabled={changeStatus.isPending}
+            className={`rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-50 ${status === 'cancelled' ? 'border border-red-400/30 bg-red-500/10 text-red-200 hover:bg-red-500/20' : 'bg-gold text-black hover:bg-yellow-400'}`}
+          >
+            {changeStatus.isPending ? 'Updating…' : status === 'cancelled' ? 'Cancel booking' : `Mark as ${bookingStatusLabel(status).toLowerCase()}`}
+          </button>
         </form>
       )}
 
@@ -204,7 +227,7 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
             <label className="text-xs text-gray-400">Method<select value={offline.method} onChange={(event) => setOffline({ ...offline, method: event.target.value as typeof offline.method })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="pos">POS</option><option value="other">Other</option></select></label>
             <label className="text-xs text-gray-400">External reference (optional)<input maxLength={100} value={offline.externalReference} onChange={(event) => setOffline({ ...offline, externalReference: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <label className="text-xs text-gray-400">Note (optional)<input maxLength={500} value={offline.note} onChange={(event) => setOffline({ ...offline, note: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
-            <button type="submit" disabled={recordPayment.isPending} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{recordPayment.isPending ? 'Recording…' : 'Record payment'}</button>
+            <button type="submit" disabled={recordPayment.isPending} className="justify-self-start rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-black hover:bg-yellow-400 disabled:opacity-50 sm:col-span-2">{recordPayment.isPending ? 'Recording…' : 'Record payment'}</button>
           </form>
         </div>
       )}
@@ -219,7 +242,7 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
                 <label className="text-xs text-gray-400">Amount (NGN)<input required min="0" step="0.01" type="number" value={price.amount} onChange={(event) => setPrice({ ...price, amount: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
                 {price.type === 'surcharge' && <label className="text-xs text-gray-400">Surcharge kind<select value={price.kind} onChange={(event) => setPrice({ ...price, kind: event.target.value as typeof price.kind })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"><option value="other">Other</option><option value="toll">Toll</option><option value="fuel">Fuel</option><option value="penalty">Penalty</option></select></label>}
                 <label className="text-xs text-gray-400 sm:col-span-2">Reason<input required minLength={3} maxLength={300} value={price.reason} onChange={(event) => setPrice({ ...price, reason: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
-                <button type="submit" disabled={adjust.isPending} className="rounded-lg border border-gold/30 px-3 py-2 text-xs font-semibold text-gold disabled:opacity-50">Apply adjustment</button>
+                <button type="submit" disabled={adjust.isPending} className="justify-self-start rounded-lg border border-gold/30 px-4 py-2.5 text-sm font-semibold text-gold hover:bg-gold/10 disabled:opacity-50 sm:col-span-2">Apply adjustment</button>
               </form>
             </div>
           )}
@@ -229,7 +252,7 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
             <form onSubmit={(event) => { event.preventDefault(); issueRefund.mutate(); }} className="grid gap-3 sm:grid-cols-2">
               <label className="text-xs text-gray-400">Amount (NGN)<input required min="0.01" step="0.01" type="number" value={refund.amount} onChange={(event) => setRefund({ ...refund, amount: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
               <label className="text-xs text-gray-400">Reason<input required minLength={3} maxLength={500} value={refund.reason} onChange={(event) => setRefund({ ...refund, reason: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
-              <button type="submit" disabled={issueRefund.isPending} className="rounded-lg border border-orange-300/30 px-3 py-2 text-xs font-semibold text-orange-200 disabled:opacity-50">{issueRefund.isPending ? 'Issuing…' : 'Issue refund'}</button>
+              <button type="submit" disabled={issueRefund.isPending} className="justify-self-start rounded-lg border border-orange-300/30 px-4 py-2.5 text-sm font-semibold text-orange-200 hover:bg-orange-300/10 disabled:opacity-50 sm:col-span-2">{issueRefund.isPending ? 'Issuing…' : 'Issue refund'}</button>
             </form>
           </div>
         </>

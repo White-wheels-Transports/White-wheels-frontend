@@ -1,5 +1,6 @@
 import { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
+import { humanize } from '@/lib/status';
 import type { UserRole, UserStatus } from '@/types/user';
 import type { TripStatus } from '@/types/booking';
 
@@ -35,8 +36,9 @@ const variantClasses: Record<string, string> = {
 };
 
 const labelMap: Record<string, string> = {
-  sub_admin: 'Sub-Admin',
-  in_progress: 'In Progress',
+  user: 'Customer',
+  sub_admin: 'Sub-admin',
+  in_progress: 'In progress',
   partially_paid: 'Part paid',
   pending_payment: 'Awaiting payment',
 };
@@ -57,7 +59,7 @@ export function Badge({
     label ??
     (children as string) ??
     labelMap[variant as string] ??
-    (variant as string);
+    humanize(variant as string);
 
   return (
     <span

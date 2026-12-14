@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { bookingStatusLabel } from '@/lib/status';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
@@ -52,8 +53,8 @@ function CourierPricing({ request }: { request: AdminCourierRequest }) {
         <p className="mt-2 text-sm text-white">
           {formatCurrency(pay.totalKobo / 100)}
           <span className="text-gray-400"> · </span>
-          <Link href={`/admin/bookings/${pay.bookingId}`} className="capitalize text-gold hover:underline">
-            {pay.paidKobo >= pay.totalKobo ? 'paid' : pay.status.replaceAll('_', ' ')}
+          <Link href={`/admin/bookings/${pay.bookingId}`} className="text-gold hover:underline">
+            {pay.paidKobo >= pay.totalKobo ? 'Paid' : bookingStatusLabel(pay.status)}
           </Link>
         </p>
       )}

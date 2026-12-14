@@ -67,7 +67,7 @@ function StaffInbox() {
           {inbox.isLoading && <li className="p-6 text-center text-sm text-gray-500">Loading chats…</li>}
           {inbox.isSuccess && conversations.length === 0 && (
             <li className="p-8 text-center text-sm text-gray-500">
-              No chats yet. Customers can message you while you&apos;re online.
+              You have no open chats. Customers can message you while you&apos;re online.
             </li>
           )}
           {conversations.map((c) => {

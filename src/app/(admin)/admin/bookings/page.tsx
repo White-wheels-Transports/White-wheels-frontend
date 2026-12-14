@@ -30,6 +30,8 @@ import { listStates } from '@/lib/api/pricing';
 import { listVehicleTypes } from '@/lib/api/vehicle-types';
 import { FleetPicker } from '@/components/booking/FleetPicker';
 import { fleetLines, toVehiclesInput, type FleetSelection } from '@/lib/fleet';
+import { BookingStatusPill } from '@/components/ui/BookingStatusPill';
+import { paymentStatusLabel } from '@/lib/status';
 
 const STATUSES: { label: string; value: TripStatus | '' }[] = [
   { label: 'All requests', value: '' },
@@ -42,17 +44,6 @@ const STATUSES: { label: string; value: TripStatus | '' }[] = [
   { label: 'Cancelled', value: 'cancelled' },
   { label: 'Expired', value: 'expired' },
 ];
-
-const STATUS_STYLES: Record<TripStatus, string> = {
-  draft: 'bg-gray-400/10 text-gray-300',
-  pending_payment: 'bg-yellow-400/10 text-yellow-300',
-  partially_paid: 'bg-orange-400/10 text-orange-300',
-  confirmed: 'bg-blue-400/10 text-blue-300',
-  in_progress: 'bg-gold/10 text-gold',
-  completed: 'bg-green-400/10 text-green-300',
-  cancelled: 'bg-red-400/10 text-red-300',
-  expired: 'bg-gray-400/10 text-gray-400',
-};
 
 function formatDate(value: string | null) {
   if (!value) return 'Pickup date not set';
@@ -185,8 +176,8 @@ export default function AdminBookingsPage() {
           </div>
 
           <div className="mt-6 flex flex-col gap-3 border-t border-border/80 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-gray-500">Book on a customer&apos;s behalf (large groups, or anyone who&apos;d rather not use the app), or export the current results.</p>
-            <div className="flex flex-wrap items-center gap-2">
+            <p className="max-w-md text-xs leading-5 text-gray-500">Book on a customer&apos;s behalf (large groups, or anyone who&apos;d rather not use the app), or export the current results.</p>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <button type="button" onClick={() => setCreateOpen((value) => !value)} className="inline-flex items-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-bold text-black transition-colors hover:bg-yellow-400">
                 <Plus size={16} /> Book for a customer
               </button>
@@ -238,15 +229,15 @@ export default function AdminBookingsPage() {
               setPage(1);
             }}
           />
-          <label className="flex flex-col gap-1.5 text-xs font-semibold text-gray-400">
-            Status
+          <label className="block">
+            <span className="sr-only">Status</span>
             <select
               value={status}
               onChange={(event) => {
                 setStatus(event.target.value as TripStatus | '');
                 setPage(1);
               }}
-              className="h-[46px] rounded-lg border border-border bg-surface px-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-gold"
+              className="h-[46px] w-full rounded-lg border border-border bg-surface px-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-gold"
             >
               {STATUSES.map((item) => (
                 <option key={item.label} value={item.value}>{item.label}</option>
@@ -304,9 +295,7 @@ export default function AdminBookingsPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold tracking-wide text-white">{booking.reference}</span>
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${STATUS_STYLES[booking.status]}`}>
-                          {booking.status.replaceAll('_', ' ')}
-                        </span>
+                        <BookingStatusPill status={booking.status} />
                         {booking.createdByStaff && (
                           <span className="rounded-full border border-purple-400/20 bg-purple-400/10 px-2.5 py-1 text-xs font-medium text-purple-300">
                             Staff-created
@@ -361,7 +350,7 @@ export default function AdminBookingsPage() {
                           {booking.totalAmount > 0 ? formatCurrency(booking.totalAmount / 100) : 'Not quoted'}
                         </p>
                         <p className="mt-1 text-xs text-gray-500">
-                          {booking.paymentStatus.replaceAll('_', ' ')}
+                          {paymentStatusLabel(booking.paymentStatus)}
                           {booking.balanceDue > 0 ? ` · ${formatCurrency(booking.balanceDue / 100)} due` : ''}
                         </p>
                       </div>

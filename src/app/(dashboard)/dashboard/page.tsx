@@ -19,21 +19,7 @@ import { ROUTES } from '@/lib/constants';
 import { formatCurrency } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth';
 import type { Booking } from '@/types/booking';
-
-const STATUS_STYLES: Record<Booking['status'], string> = {
-  draft: 'bg-gray-400/10 text-gray-300',
-  pending_payment: 'bg-yellow-400/10 text-yellow-300',
-  partially_paid: 'bg-orange-400/10 text-orange-300',
-  confirmed: 'bg-blue-400/10 text-blue-300',
-  in_progress: 'bg-gold/10 text-gold',
-  completed: 'bg-green-400/10 text-green-300',
-  cancelled: 'bg-red-400/10 text-red-300',
-  expired: 'bg-gray-400/10 text-gray-400',
-};
-
-function statusLabel(status: Booking['status']) {
-  return status.replaceAll('_', ' ');
-}
+import { BookingStatusPill } from '@/components/ui/BookingStatusPill';
 
 function bookingDate(value: string | null) {
   if (!value) return 'Date to be confirmed';
@@ -51,10 +37,19 @@ function bookingDate(value: string | null) {
 
 function BookingStatus({ status }: { status: Booking['status'] }) {
   return (
-    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${STATUS_STYLES[status]}`}>
-      {statusLabel(status)}
-    </span>
+    <BookingStatusPill status={status} />
   );
+}
+
+/** The soonest trip still ahead, preferring ones already paid for; unpaid drafts only when nothing else is planned. */
+function pickNextTrip(items: Booking[]): Booking | undefined {
+  const now = Date.now();
+  const time = (b: Booking) => (b.pickupDate ? new Date(b.pickupDate).getTime() : Number.POSITIVE_INFINITY);
+  const ahead = items
+    .filter((b) => b.status !== 'draft' && (b.pickupDate === null || time(b) >= now - 86_400_000))
+    .sort((a, b) => time(a) - time(b));
+  const paid = ahead.filter((b) => ['confirmed', 'part_paid', 'in_progress'].includes(b.status));
+  return paid[0] ?? ahead[0] ?? items[0];
 }
 
 export default function DashboardPage() {
@@ -67,14 +62,14 @@ export default function DashboardPage() {
   });
   const active = useQuery({
     queryKey: ['bookings', 'dashboard', 'active-count'],
-    queryFn: () => listBookings({ page: 1, limit: 1, scope: 'active' }),
+    queryFn: () => listBookings({ page: 1, limit: 20, scope: 'active' }),
   });
   const completed = useQuery({
     queryKey: ['bookings', 'dashboard', 'completed-count'],
     queryFn: () => listBookings({ page: 1, limit: 1, status: 'completed' }),
   });
 
-  const nextBooking = active.data?.data.items[0];
+  const nextBooking = pickNextTrip(active.data?.data.items ?? []);
   const stats = [
     {
       label: 'Total bookings',
@@ -143,7 +138,7 @@ export default function DashboardPage() {
 
             {nextBooking ? (
               <div className="mt-5 space-y-3">
-                <p className="truncate text-sm text-gray-300">
+                <p className="break-words text-sm leading-6 text-gray-300">
                   {nextBooking.pickupLocation || 'Pickup to be confirmed'}
                   <span className="mx-2 text-gold">→</span>
                   {nextBooking.dropoffLocation || 'Destination to be confirmed'}

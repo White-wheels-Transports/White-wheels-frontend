@@ -306,6 +306,16 @@ function StateMultiSelect({
         </div>
         <span className="rounded-full bg-gold/10 px-2.5 py-1 text-xs font-medium text-gold">{value.length} selected</span>
       </div>
+      {value.length > 0 && (
+        <ul aria-label="Selected states" className="mt-3 flex flex-wrap gap-1.5">
+          {states.filter((state) => selected.has(state.slug)).map((state) => (
+            <li key={state.slug} className="inline-flex items-center gap-1 rounded-full border border-gold/30 bg-gold/10 py-0.5 pl-2.5 pr-1 text-xs font-medium text-gold">
+              {state.name}
+              <button type="button" onClick={() => onChange(value.filter((slug) => slug !== state.slug))} aria-label={`Remove ${state.name}`} className="rounded-full px-1 text-gold/70 hover:text-white">×</button>
+            </li>
+          ))}
+        </ul>
+      )}
       <label htmlFor={id} className="sr-only">Search states</label>
       <input
         id={id}

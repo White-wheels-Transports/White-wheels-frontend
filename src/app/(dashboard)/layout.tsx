@@ -16,6 +16,7 @@ function currentPageTitle(pathname: string) {
   if (pathname.startsWith(ROUTES.NEW_BOOKING)) return 'Book a ride';
   if (pathname.startsWith(ROUTES.BOOKINGS)) return 'My bookings';
   if (pathname.startsWith(ROUTES.COURIER)) return 'Courier & parcels';
+  if (pathname.startsWith(ROUTES.PASSENGERS)) return 'Saved passengers';
   if (pathname.startsWith(ROUTES.PROFILE)) return 'Your profile';
   return 'Dashboard';
 }
@@ -114,7 +115,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </header>
 
         {/* Bottom room so the floating chat button never covers page actions on phones. */}
-        <main className={`min-w-0 flex-1 p-4 sm:p-6 lg:p-8 ${isCustomer ? "pb-24 sm:pb-24" : ""}`}>{children}</main>
+        <main className={`min-w-0 flex-1 p-4 sm:p-6 lg:p-8 ${isCustomer ? "pb-28 sm:pb-28 lg:pb-28" : ""}`}>{children}</main>
       </div>
       {isCustomer && <ChatWidget />}
     </div>

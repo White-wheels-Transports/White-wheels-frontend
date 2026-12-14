@@ -15,7 +15,6 @@ import {
   Users,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Badge } from '@/components/ui/Badge';
 import { getBooking, quoteBooking, rebookBooking, updateBooking } from '@/lib/api/bookings';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { cancelBooking } from '@/lib/api/bookings';
@@ -42,6 +41,7 @@ import { DraftIssues } from '@/components/booking/DraftIssues';
 import { FleetPicker, isFleetValid } from '@/components/booking/FleetPicker';
 import { fleetLines, selectionFromVehicles, toVehiclesInput, type FleetSelection } from '@/lib/fleet';
 import { listVehicleTypes } from '@/lib/api/vehicle-types';
+import { BookingStatusPill } from '@/components/ui/BookingStatusPill';
 
 function localDateTime(value?: string | null) {
   if (!value) return '';
@@ -255,9 +255,15 @@ export default function BookingDetailPage() {
           <p className="mt-2 text-sm text-gray-400">Created {formatDate(booking.createdAt)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Badge variant={booking.status} />
+          <BookingStatusPill status={booking.status} />
           <span className="rounded-xl border border-border bg-surface-raised px-4 py-2 text-sm text-white">
-            {booking.totalAmount ? `${formatCurrency(booking.totalAmount / 100)} · ${formatCurrency(booking.amountPaid / 100)} paid` : 'Not yet priced'}
+            {!booking.totalAmount
+              ? 'Not yet priced'
+              : booking.amountPaid >= booking.totalAmount
+                ? `${formatCurrency(booking.totalAmount / 100)} · paid in full`
+                : booking.amountPaid > 0
+                  ? `${formatCurrency(booking.amountPaid / 100)} of ${formatCurrency(booking.totalAmount / 100)} paid`
+                  : formatCurrency(booking.totalAmount / 100)}
           </span>
         </div>
       </section>
@@ -349,7 +355,7 @@ export default function BookingDetailPage() {
               <>
                 <ul className="mt-4 divide-y divide-border">{booking.quote.lineItems.map((item, index) => <li key={`${item.code}-${index}`} className="flex justify-between gap-3 py-3 text-sm"><span className="text-gray-400">{item.label}</span><span className="font-semibold text-white">{formatCurrency(item.amountKobo / 100)}</span></li>)}</ul>
                 <div className="flex justify-between border-t border-border pt-4 font-bold text-white"><span>Total</span><span>{formatCurrency(booking.quote.totalKobo / 100)}</span></div>
-                {booking.quote.lockedUntil && <p className="mt-2 text-xs text-gray-500">Price held until {formatDate(booking.quote.lockedUntil)}</p>}
+                {booking.quote.lockedUntil && (isDraft || booking.status === 'pending_payment') && <p className="mt-2 text-xs text-gray-500">Price held until {formatDate(booking.quote.lockedUntil)}</p>}
               </>
             ) : isCourier ? (
               <div className="mt-4 flex justify-between border-t border-border pt-4 font-bold text-white"><span>Delivery</span><span>{formatCurrency(booking.totalAmount / 100)}</span></div>
@@ -357,12 +363,6 @@ export default function BookingDetailPage() {
               <div className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-gray-500">{isDraft ? 'Your price shows here once you tap “Get my price” above. It checks availability too.' : 'No price is attached to this booking.'}</div>
             )}
           </article>
-        </section>
-
-        <aside className="space-y-5">
-          {booking.status !== 'draft' && <BookingChatCard bookingId={booking.id} autoOpen={fromCheckout} />}
-          <DriverCard bookingId={booking.id} status={booking.status} />
-          {booking.status !== 'draft' && <DocumentsCard bookingId={booking.id} />}
 
           <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
             <div className="flex items-center justify-between">
@@ -396,6 +396,12 @@ export default function BookingDetailPage() {
               </div>
             ))}
           </article>
+        </section>
+
+        <aside className="space-y-5">
+          {booking.status !== 'draft' && <BookingChatCard bookingId={booking.id} autoOpen={fromCheckout} />}
+          <DriverCard bookingId={booking.id} status={booking.status} />
+          {booking.status !== 'draft' && <DocumentsCard bookingId={booking.id} />}
 
           <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
             <h2 className="font-bold text-white">Manage this booking</h2>
@@ -415,7 +421,7 @@ export default function BookingDetailPage() {
                 </div>
               </div>
             )}
-            <p className="mt-4 text-xs leading-5 text-gray-500">Cancellation refunds follow the policy shown above. If you have an active payment window, finish or reopen that checkout before requesting changes.</p>
+            <p className="mt-4 text-xs leading-5 text-gray-500">If you cancel, we show the refund you would get before anything changes. If you have an active payment window, finish or reopen that checkout before requesting changes.</p>
           </article>
         </aside>
       </div>

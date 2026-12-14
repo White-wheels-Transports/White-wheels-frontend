@@ -143,7 +143,7 @@ export default function AdminUsersPage() {
             }}
             className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-gold"
           >
-            <option value="">All Roles</option>
+            <option value="">All roles</option>
             <option value="user">User</option>
             <option value="driver">Driver</option>
             <option value="staff">Staff</option>
@@ -159,7 +159,7 @@ export default function AdminUsersPage() {
             }}
             className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-gold"
           >
-            <option value="">All Statuses</option>
+            <option value="">All statuses</option>
             <option value="active">Active</option>
             <option value="suspended">Suspended</option>
             <option value="deactivated">Deactivated</option>

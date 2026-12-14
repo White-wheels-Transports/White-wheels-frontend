@@ -3,6 +3,7 @@
 import { useId } from 'react';
 import type { MetricsSummary } from '@/lib/api/operations';
 import { formatCurrency } from '@/lib/utils';
+import { bookingStatusLabel, titleCase } from '@/lib/status';
 
 type TrendRow = MetricsSummary['trends'][number];
 type RouteRow = MetricsSummary['breakdowns']['topRoutes'][number];
@@ -24,12 +25,34 @@ function shortPeriod(value: string) {
   return new Intl.DateTimeFormat('en-NG', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' }).format(date);
 }
 
-function statusName(value: string) {
-  return value.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+const statusName = bookingStatusLabel;
+
+
+/** A day key (YYYY-MM-DD) in Lagos time. */
+function lagosDay(date: Date) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(date);
+}
+
+/**
+ * The API only returns days that had activity. Fill the gaps with zero so
+ * the chart always shows a continuous 30-day line, not a lone dot.
+ */
+function fillDays(rows: TrendRow[], days = 30): TrendRow[] {
+  if (!rows.length || !/^\d{4}-\d{2}-\d{2}$/.test(rows[0].period)) return rows;
+  const byDay = new Map(rows.map((row) => [row.period, row]));
+  const out: TrendRow[] = [];
+  for (let i = days - 1; i >= 0; i -= 1) {
+    const key = lagosDay(new Date(Date.now() - i * 86_400_000));
+    out.push(byDay.get(key) ?? {
+      period: key, collectedKobo: 0, refundedKobo: 0, netRevenueKobo: 0,
+      bookingsCreated: 0, bookingsBooked: 0, bookingsCancelled: 0,
+    });
+  }
+  return out;
 }
 
 export function RevenueTrendChart({
-  rows,
+  rows: rawRows,
   loading,
   error,
 }: {
@@ -38,6 +61,7 @@ export function RevenueTrendChart({
   error: boolean;
 }) {
   const id = useId();
+  const rows = fillDays(rawRows);
   const width = 720;
   const height = 250;
   const left = 72;
@@ -103,16 +127,16 @@ export function RevenueTrendChart({
             <path d={areaPath} fill={`url(#${id}-area)`} />
             <path d={linePath(collectedPoints)} fill="none" stroke="#ffaa00" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
             <path d={linePath(refundedPoints)} fill="none" stroke="#fb7185" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            {rows.map((row, index) => (
+            {rows.map((row, index) => (row.collectedKobo === 0 && row.refundedKobo === 0 ? null : (
               <g key={row.period}>
                 <circle cx={x(index)} cy={y(row.collectedKobo)} r="3.5" fill="#ffaa00" stroke="#111318" strokeWidth="2">
                   <title>{`${row.period} · Collected ${formatCurrency(row.collectedKobo / 100)}`}</title>
                 </circle>
-                <circle cx={x(index)} cy={y(row.refundedKobo)} r="2.5" fill="#fb7185" stroke="#111318" strokeWidth="1.5">
+                {row.refundedKobo > 0 && <circle cx={x(index)} cy={y(row.refundedKobo)} r="2.5" fill="#fb7185" stroke="#111318" strokeWidth="1.5">
                   <title>{`${row.period} · Refunded ${formatCurrency(row.refundedKobo / 100)}`}</title>
-                </circle>
+                </circle>}
               </g>
-            ))}
+            )))}
             {labelIndexes.map((index) => (
               <text key={index} x={x(index)} y={height - 7} textAnchor={index === 0 ? 'start' : index === rows.length - 1 ? 'end' : 'middle'} fill="#77808e" fontSize="10">
                 {shortPeriod(rows[index].period)}
@@ -221,7 +245,9 @@ export function PopularRoutesChart({
       ) : items.length ? (
         <ol className="mt-5 space-y-4">
           {items.map((route, index) => {
-            const label = `${route.origin || 'Unknown'} → ${route.destination || 'Unknown'}`;
+            const label = route.origin || route.destination
+              ? `${titleCase(route.origin || 'Not set')} → ${titleCase(route.destination || 'Not set')}`
+              : 'Parcels (no state set)';
             return (
               <li key={`${route.origin}-${route.destination}-${index}`}>
                 <div className="mb-1.5 flex items-center justify-between gap-3">

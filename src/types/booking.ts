@@ -184,7 +184,7 @@ export interface AdminBookingDetail {
     retriedBy?: string | null;
   }[];
   statusHistory: { from: string | null; to: string; at: string; actorId: string | null; reason: string | null }[];
-  auditTrail: { id: string; event: string; actorId: string | null; metadata: Record<string, unknown>; createdAt: string }[];
+  auditTrail: { id: string; event: string; actorId: string | null; metadata: Record<string, unknown>; createdAt: string; sentence?: string }[];
 }
 
 export interface QuoteLineItem {

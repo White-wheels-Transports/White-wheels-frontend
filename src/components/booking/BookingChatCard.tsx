@@ -37,23 +37,23 @@ export function BookingChatCard({ bookingId, autoOpen = false }: { bookingId: st
     data.conversationId ? openWidget({ conversationId: data.conversationId, bookingId }) : openWidget({ bookingId });
 
   return (
-    <section className="rounded-2xl border border-gold/30 bg-gold/5 p-5">
+    <article className="rounded-2xl border border-gold/30 bg-gold/5 p-5 sm:p-6">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold/15 text-gold">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-gold">
           {data.status === 'assigned' ? <Headset size={18} /> : <Clock3 size={18} />}
         </span>
         <div className="min-w-0">
           {data.status === 'assigned' ? (
             <>
-              <p className="text-sm font-semibold text-white">{data.staff?.name ?? 'Our team'} is looking after your trip</p>
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="font-bold text-white">{data.staff?.name ?? 'Our team'} is looking after your trip</p>
+              <p className="mt-1 text-xs leading-5 text-gray-400">
                 Ask about pickup, your driver or anything else. Your receipt is one tap away in the chat.
               </p>
             </>
           ) : (
             <>
-              <p className="text-sm font-semibold text-white">Our team will reply soon</p>
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="font-bold text-white">Our team will reply soon</p>
+              <p className="mt-1 text-xs leading-5 text-gray-400">
                 Nobody was online when you paid.
                 {data.replyBy && <> Expect a reply by <span className="font-semibold text-gray-200">{when(data.replyBy)}</span>.</>}{' '}
                 We&apos;ll open the chat for you the moment someone picks it up.
@@ -66,11 +66,11 @@ export function BookingChatCard({ bookingId, autoOpen = false }: { bookingId: st
         <button
           type="button"
           onClick={open}
-          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gold px-4 py-2.5 text-sm font-bold text-black transition-opacity hover:opacity-90"
+          className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gold px-4 py-2.5 text-sm font-bold text-black transition-opacity hover:opacity-90"
         >
           <MessageCircle size={16} /> Open chat
         </button>
       )}
-    </section>
+    </article>
   );
 }

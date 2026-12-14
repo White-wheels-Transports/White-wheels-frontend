@@ -68,7 +68,7 @@ export default function SavedPassengersPage() {
         </p>
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+      <section className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start">
         <form onSubmit={submit} className="h-fit space-y-4 rounded-2xl border border-border bg-surface p-5 sm:p-6">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><Plus size={18} /></span>

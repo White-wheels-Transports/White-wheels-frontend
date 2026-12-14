@@ -36,7 +36,7 @@ export const INVOICE_TONE: Record<Invoice['status'], string> = {
 };
 
 export function StatusPill({ tone, children }: { tone: string; children: React.ReactNode }) {
-  return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${tone}`}>{children}</span>;
+  return <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tone}`}>{children}</span>;
 }
 
 /** Invoice + every receipt of a booking, with downloads (and resend for staff). */
@@ -94,9 +94,10 @@ export function DocumentsCard({ bookingId, asStaff = false }: { bookingId: strin
 
       <ul className="mt-5 space-y-3">
         {data.invoice && (
-          <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-raised p-3.5">
-            <div className="min-w-0">
+          <li className="flex items-start justify-between gap-3 rounded-xl border border-border bg-surface-raised p-3.5">
+            <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
+                <FileText size={15} className="text-gold" />
                 Invoice {data.invoice.number}
                 <StatusPill tone={INVOICE_TONE[data.invoice.status]}>{INVOICE_STATUS_LABEL[data.invoice.status]}</StatusPill>
               </p>
@@ -115,8 +116,8 @@ export function DocumentsCard({ bookingId, asStaff = false }: { bookingId: strin
 
         {data.receipts.map((r) => (
           <li key={r.id} className="rounded-xl border border-border bg-surface-raised p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
                   <ReceiptIcon size={15} className="text-gold" />
                   Receipt {r.number}
@@ -136,13 +137,13 @@ export function DocumentsCard({ bookingId, asStaff = false }: { bookingId: strin
                   {asStaff && r.email.lastError && r.email.status !== 'sent' ? ` · ${r.email.lastError}` : ''}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 flex-col items-stretch gap-2">
                 {asStaff && r.email.to && (
                   <button
                     type="button"
                     disabled={resend.isPending}
                     onClick={() => resend.mutate(r.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-gray-300 hover:border-gold/40 hover:text-gold disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-gray-300 hover:border-gold/40 hover:text-gold disabled:opacity-50"
                   >
                     <Mail size={13} /> Resend
                   </button>

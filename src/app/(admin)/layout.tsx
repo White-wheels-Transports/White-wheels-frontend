@@ -81,6 +81,10 @@ function AdminNavigation({
   const unread = useQuery({ queryKey: chatKeys.unread, queryFn: getUnread, staleTime: 30_000 });
   const refunds = useQuery({ queryKey: refundKeys.attention, queryFn: listRefundsNeedingAttention, staleTime: 60_000, refetchInterval: 5 * 60_000 });
   const failedJobs = useQuery({ queryKey: documentKeys.jobs('failed'), queryFn: () => listJobs('failed'), staleTime: 60_000, refetchInterval: 5 * 60_000 });
+  // The menu scrolls on short screens: keep the current page's link in view.
+  useEffect(() => {
+    document.querySelector('nav[aria-label="Admin navigation"] [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [pathname]);
   return (
     <nav aria-label="Admin navigation" className={`scrollbar-hidden min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain py-5 ${collapsed ? 'px-2' : 'px-3'}`}>
       {!collapsed && <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">Workspace</p>}
@@ -161,7 +165,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         onNavigate={onNavigate}
       />
 
-      {!collapsed && <div className="mx-4 mb-4 shrink-0 rounded-2xl border border-gold/15 bg-gradient-to-br from-gold/[0.08] to-transparent p-4">
+      {!collapsed && <div className="mx-4 mb-4 shrink-0 rounded-2xl border border-gold/15 [@media(max-height:960px)]:hidden bg-gradient-to-br from-gold/[0.08] to-transparent p-4">
         <div className="flex items-center gap-2 text-gold">
           <ShieldCheck size={16} />
           <p className="text-xs font-semibold text-white">Admin workspace</p>

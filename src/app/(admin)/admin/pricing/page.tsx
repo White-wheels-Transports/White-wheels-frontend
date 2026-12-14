@@ -41,6 +41,9 @@ function draftFromRule(rule?: PricingRule): RateDraft {
   };
 }
 
+/** Rows shown before "Show more": the full table has over 200 routes. */
+const PAGE_ROWS = 25;
+
 export default function PricingManagementPage() {
   const queryClient = useQueryClient();
   const role = useAuthStore((state) => state.user?.role);
@@ -56,6 +59,7 @@ export default function PricingManagementPage() {
   const [rateDraft, setRateDraft] = useState<RateDraft>({});
   const [distanceForm, setDistanceForm] = useState({ originState: '', destinationState: '', distanceKm: '' });
   const [search, setSearch] = useState('');
+  const [shown, setShown] = useState(PAGE_ROWS);
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin-pricing-rules'] });
     void queryClient.invalidateQueries({ queryKey: ['admin-state-distances'] });
@@ -107,7 +111,7 @@ export default function PricingManagementPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-white">Vehicle rate cards</h2>
-            <p className="mt-1 text-xs text-gray-500">Currency fields are stored in kobo. Internal fuel data is used for margin calculation.</p>
+            <p className="mt-1 text-xs text-gray-500">What each vehicle costs the customer. Fuel figures are internal and only used to work out your margin.</p>
           </div>
           <button type="button" onClick={() => void rules.refetch()} className="inline-flex items-center gap-2 text-xs font-semibold text-gray-400 hover:text-gold"><RefreshCw size={13} /> Refresh</button>
         </div>
@@ -247,8 +251,8 @@ export default function PricingManagementPage() {
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <label className="sr-only" htmlFor="distance-search">Search routes</label>
-          <input id="distance-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search states" className="w-full max-w-sm rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white placeholder:text-gray-600" />
-          <span className="text-xs text-gray-500">{distances.data?.length ?? 0} routes</span>
+          <input id="distance-search" value={search} onChange={(event) => { setSearch(event.target.value); setShown(PAGE_ROWS); }} placeholder="Search states" className="w-full max-w-sm rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white placeholder:text-gray-600" />
+          <span className="text-xs text-gray-500">{visibleDistances.length === (distances.data?.length ?? 0) ? `${visibleDistances.length} routes` : `${visibleDistances.length} of ${distances.data?.length ?? 0} routes`}</span>
         </div>
         {distances.isPending ? (
           <div className="mt-4 h-32 animate-pulse rounded-xl bg-surface-raised" />
@@ -259,7 +263,7 @@ export default function PricingManagementPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-raised text-xs uppercase tracking-wide text-gray-500"><tr><th className="px-2.5 py-3 sm:px-4">Origin</th><th className="px-2.5 py-3 sm:px-4">Destination</th><th className="px-2.5 py-3 sm:px-4">Distance</th><th className="hidden px-4 py-3 sm:table-cell">Source</th></tr></thead>
               <tbody className="divide-y divide-border">
-                {visibleDistances.map((distance) => (
+                {visibleDistances.slice(0, shown).map((distance) => (
                   <tr key={`${distance.originState}-${distance.destinationState}`} className="text-gray-300">
                     <td className="px-2.5 py-3 sm:px-4">{stateName(distance.originState)}</td>
                     <td className="px-2.5 py-3 sm:px-4">{stateName(distance.destinationState)}</td>
@@ -270,6 +274,11 @@ export default function PricingManagementPage() {
                 {!visibleDistances.length && <tr><td colSpan={4} className="px-4 py-8 text-center text-sm text-gray-500">No matching distance rows.</td></tr>}
               </tbody>
             </table>
+            {visibleDistances.length > shown && (
+              <button type="button" onClick={() => setShown((n) => n + 50)} className="block w-full border-t border-border bg-surface-raised/50 px-4 py-3 text-sm font-semibold text-gold hover:bg-surface-raised">
+                Show more ({visibleDistances.length - shown} left)
+              </button>
+            )}
           </div>
         )}
       </section>

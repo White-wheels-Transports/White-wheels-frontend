@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, MapPin, Package, Receipt, Send } from 'lucide-react';
+import { Boxes, ChevronRight, Clock3, CreditCard, Mail, MapPin, MessageCircle, Package, Receipt, Send, ShieldCheck, Truck } from 'lucide-react';
+import { BookingStatusPill } from '@/components/ui/BookingStatusPill';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -17,40 +18,60 @@ import {
 } from '@/lib/api/courier';
 import { formatCurrency } from '@/lib/utils';
 
-/** Where a request stands, and the one thing the customer can do next. */
+/** Where a request stands, as a pill, and the one thing the customer can do next. */
 function RequestState({ request }: { request: CourierRequest }) {
   const pay = request.payment;
-  if (request.status === 'cancelled') return <span className="text-xs text-white/50">Cancelled</span>;
-  if (!pay) return <span className="text-xs text-white/50">Waiting for our team to price it</span>;
-  const naira = formatCurrency(pay.totalKobo / 100);
+  if (request.status === 'cancelled') return <BookingStatusPill status="cancelled" />;
+  if (!pay) {
+    return (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-blue-400/30 bg-blue-400/10 px-2.5 py-0.5 text-xs font-semibold text-blue-300">
+        <Clock3 size={12} /> Being priced
+      </span>
+    );
+  }
+  return <BookingStatusPill status={pay.status} />;
+}
+
+function RequestAction({ request }: { request: CourierRequest }) {
+  const pay = request.payment;
+  if (request.status === 'cancelled') return null;
+  if (!pay) return <p className="text-right text-xs text-gray-500">The price shows here once it&apos;s ready.</p>;
   if (pay.status === 'pending_payment' || pay.status === 'partially_paid') {
     return (
       <Link
         href={`/bookings/${pay.bookingId}`}
-        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-gold px-3 py-2 text-xs font-bold text-black transition-transform active:scale-[0.98]"
+        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-black transition-transform active:scale-[0.98]"
       >
-        <CreditCard size={14} /> Pay {formatCurrency((pay.totalKobo - pay.paidKobo) / 100)}
+        <CreditCard size={15} /> Pay {formatCurrency((pay.totalKobo - pay.paidKobo) / 100)}
       </Link>
     );
   }
-  const label =
-    pay.status === 'confirmed' || pay.status === 'in_progress' || pay.status === 'completed'
-      ? `Paid ${naira}`
-      : pay.status === 'cancelled'
-        ? 'Cancelled'
-        : pay.status.replaceAll('_', ' ');
   return (
-    <Link href={`/bookings/${pay.bookingId}`} className="text-xs font-semibold capitalize text-gold hover:underline">
-      {label}
+    <Link href={`/bookings/${pay.bookingId}`} className="inline-flex items-center gap-1 text-sm font-semibold text-gold hover:underline">
+      View details <ChevronRight size={15} />
     </Link>
   );
 }
 
-const SIZES: { id: ParcelSize; label: string; desc: string }[] = [
-  { id: 'small', label: 'Small', desc: 'Envelopes, keys, docs' },
-  { id: 'medium', label: 'Medium', desc: 'Shoebox, small electronics' },
-  { id: 'large', label: 'Large', desc: 'Box up to 15kg' },
+const SIZE_LABEL: Record<ParcelSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
+
+const SIZES: { id: ParcelSize; label: string; desc: string; icon: typeof Mail }[] = [
+  { id: 'small', label: 'Small', desc: 'Envelopes, keys, documents', icon: Mail },
+  { id: 'medium', label: 'Medium', desc: 'Shoebox, small electronics', icon: Package },
+  { id: 'large', label: 'Large', desc: 'A box up to 15 kg', icon: Boxes },
 ];
+
+function StepHeading({ n, title, hint }: { n: number; title: string; hint: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-xs font-bold text-gold">{n}</span>
+      <div>
+        <h3 className="font-semibold text-white">{title}</h3>
+        <p className="mt-0.5 text-xs text-gray-500">{hint}</p>
+      </div>
+    </div>
+  );
+}
 
 const EMPTY_FORM = { pickup: '', dropoff: '', recipientName: '', recipientPhone: '', description: '' };
 
@@ -109,115 +130,147 @@ export default function CourierPage() {
     if (errors[key]) setErrors({ ...errors, [key]: undefined });
   };
 
-  return (
-    <div className="max-w-4xl space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white md:text-3xl">Courier & Parcel Delivery</h1>
-        <p className="mt-1 text-sm text-white/50">Door-to-door delivery of documents and parcels.</p>
-      </div>
+  const items = requests.data?.items ?? [];
 
-      <div className="grid gap-8 lg:grid-cols-3">
-        <form onSubmit={handleSubmit} noValidate className="space-y-6 lg:col-span-2">
-          <div className="rounded-2xl border border-border bg-surface p-6 space-y-4">
-            <h2 className="text-base font-semibold text-white">Route Details</h2>
-            <Input label="Pickup Address *" placeholder="e.g. 14 Adeola Odeku St, Victoria Island, Lagos"
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <section className="rounded-3xl border border-border bg-surface p-6 sm:p-8">
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gold">Courier</p>
+        <h1 className="mt-2 text-3xl font-black text-white">Send a parcel</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">
+          Door-to-door delivery of documents and parcels. Tell us what you&apos;re sending, we price it, and you pay here.
+        </p>
+        <ol className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            { icon: Send, text: 'Send us the details' },
+            { icon: Receipt, text: 'Our team sets the price' },
+            { icon: CreditCard, text: 'Pay securely here' },
+            { icon: Truck, text: 'We pick it up and deliver' },
+          ].map(({ icon: Icon, text }, i) => (
+            <li key={text} className="flex flex-col items-start gap-2 rounded-xl sm:flex-row sm:items-center sm:gap-3 border border-border bg-surface-raised px-3 py-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gold/10 text-gold"><Icon size={16} /></span>
+              <span className="text-xs leading-5 text-gray-300"><span className="font-semibold text-white">{i + 1}.</span> {text}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {items.length > 0 && (
+        <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><Package size={18} /></span>
+            <div>
+              <h2 className="font-bold text-white">Your parcels</h2>
+              <p className="mt-0.5 text-xs text-gray-500">{items.length} request{items.length === 1 ? '' : 's'}</p>
+            </div>
+          </div>
+          <ul className="mt-5 grid gap-3 md:grid-cols-2">
+            {items.map((r) => (
+              <li key={r.id} className="flex flex-col gap-4 rounded-xl border border-border bg-surface-raised p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1.5 text-sm">
+                    <p className="flex items-start gap-2 text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-emerald-400" /><span className="break-words">{r.pickupAddress}</span></p>
+                    <p className="flex items-start gap-2 text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-gold" /><span className="break-words">{r.dropoffAddress}</span></p>
+                  </div>
+                  <RequestState request={r} />
+                </div>
+                <p className="text-xs leading-5 text-gray-500">
+                  {r.goodsDescription} · {SIZE_LABEL[r.sizeCategory] ?? r.sizeCategory} · to {r.recipientName} ·{' '}
+                  {new Date(r.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                </p>
+                <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3">
+                  <span className="whitespace-nowrap text-sm font-semibold text-white">{r.payment ? formatCurrency(r.payment.totalKobo / 100) : 'Price to come'}</span>
+                  <RequestAction request={r} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {requests.isError && (
+        <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/5 px-4 py-3 text-sm text-red-200">Couldn&apos;t load your parcel requests right now.</p>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <form onSubmit={handleSubmit} noValidate className="space-y-6 rounded-2xl border border-border bg-surface p-5 sm:p-6">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><Send size={18} /></span>
+            <div>
+              <h2 className="font-bold text-white">New parcel request</h2>
+              <p className="mt-0.5 text-xs text-gray-500">Free to submit. You only pay once you accept our price.</p>
+            </div>
+          </div>
+
+          <div className="space-y-4 border-t border-border pt-5">
+            <StepHeading n={1} title="Where is it going?" hint="Full addresses help the rider find you." />
+            <Input label="Pickup address *" placeholder="e.g. 14 Adeola Odeku St, Victoria Island, Lagos"
               value={form.pickup} onChange={set('pickup')} error={errors.pickup} />
-            <Input label="Delivery Address *" placeholder="e.g. Bodija, Ibadan, Oyo State"
+            <Input label="Delivery address *" placeholder="e.g. Bodija, Ibadan, Oyo State"
               value={form.dropoff} onChange={set('dropoff')} error={errors.dropoff} />
           </div>
 
-          <div className="rounded-2xl border border-border bg-surface p-6 space-y-4">
-            <h2 className="text-base font-semibold text-white">Recipient Info</h2>
+          <div className="space-y-4 border-t border-border pt-5">
+            <StepHeading n={2} title="Who receives it?" hint="The rider may call this number on delivery." />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Recipient Full Name *" placeholder="Receiver name"
+              <Input label="Recipient's name *" placeholder="Full name"
                 value={form.recipientName} onChange={set('recipientName')} error={errors.recipientName} />
-              <Input label="Recipient Phone *" placeholder="0801 234 5678" inputMode="tel"
+              <Input label="Recipient's phone *" placeholder="0801 234 5678" inputMode="tel"
                 value={form.recipientPhone} onChange={set('recipientPhone')} error={errors.recipientPhone} />
             </div>
-            <Input label="Parcel Contents & Instructions *" placeholder="e.g. Legal documents, fragile"
-              value={form.description} onChange={set('description')} error={errors.description} />
           </div>
 
-          <div className="rounded-2xl border border-border bg-surface p-6 space-y-4">
-            <h2 className="text-base font-semibold text-white">Parcel Size</h2>
-            <div className="grid grid-cols-3 gap-3">
-              {SIZES.map((item) => (
+          <div className="space-y-4 border-t border-border pt-5">
+            <StepHeading n={3} title="What are you sending?" hint="Pick the closest size; we confirm it at pickup." />
+            <Input label="Contents and instructions *" placeholder="e.g. Legal documents, handle with care"
+              value={form.description} onChange={set('description')} error={errors.description} />
+            <div role="radiogroup" aria-label="Parcel size" className="grid gap-3 sm:grid-cols-3">
+              {SIZES.map(({ id, label, desc, icon: Icon }) => (
                 <button
                   type="button"
-                  key={item.id}
-                  onClick={() => setSize(item.id)}
-                  aria-pressed={size === item.id}
-                  className={`flex flex-col items-start rounded-xl border p-4 text-left transition-all ${
-                    size === item.id
+                  role="radio"
+                  key={id}
+                  onClick={() => setSize(id)}
+                  aria-checked={size === id}
+                  className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-colors sm:flex-col sm:items-start ${
+                    size === id
                       ? 'border-gold bg-gold/10 text-white'
-                      : 'border-border bg-surface-raised text-white/70 hover:border-white/20'
+                      : 'border-border bg-surface-raised text-gray-300 hover:border-gray-600'
                   }`}
                 >
-                  <span className="font-semibold">{item.label}</span>
-                  <span className="mt-1 text-xs text-white/40">{item.desc}</span>
+                  <Icon size={20} className={size === id ? 'text-gold' : 'text-gray-500'} />
+                  <span>
+                    <span className="block font-semibold">{label}</span>
+                    <span className="mt-0.5 block text-xs text-gray-500">{desc}</span>
+                  </span>
                 </button>
               ))}
             </div>
           </div>
 
           <Button type="submit" size="lg" fullWidth isLoading={submit.isPending}>
-            Submit Courier Request
+            Request a price
           </Button>
         </form>
 
-        <div className="space-y-6">
-          {/* What happens now: an honest description of the service today */}
-          <div className="rounded-2xl border border-gold/30 bg-gold/5 p-6">
-            <h3 className="font-semibold text-white">How it works</h3>
-            <ol className="mt-4 space-y-3 text-xs text-white/60">
-              <li className="flex gap-2"><Send size={14} className="mt-0.5 shrink-0 text-gold" /> Submit the pickup, delivery and recipient details.</li>
-              <li className="flex gap-2"><Receipt size={14} className="mt-0.5 shrink-0 text-gold" /> Our team prices your parcel. The price shows below.</li>
-              <li className="flex gap-2"><CreditCard size={14} className="mt-0.5 shrink-0 text-gold" /> Tap Pay to pay securely. It also appears under My bookings.</li>
-              <li className="flex gap-2"><Package size={14} className="mt-0.5 shrink-0 text-gold" /> Once paid, we arrange the pickup.</li>
-            </ol>
+        <aside className="space-y-4 lg:sticky lg:top-6">
+          <div className="rounded-2xl border border-border bg-surface p-5">
+            <h3 className="font-semibold text-white">Good to know</h3>
+            <ul className="mt-3 space-y-3 text-xs leading-5 text-gray-400">
+              <li className="flex gap-2"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-gold" /> Each parcel gets a booking under My bookings, with a receipt for every payment.</li>
+              <li className="flex gap-2"><MessageCircle size={15} className="mt-0.5 shrink-0 text-gold" /> Questions? Use the chat button; our team replies there.</li>
+            </ul>
           </div>
-
-          <div className="rounded-2xl border border-border bg-surface p-6">
-            <h4 className="text-sm font-semibold text-white">Moving a lot at once?</h4>
-            <p className="mt-2 text-xs leading-relaxed text-white/50">
-              For bulky or inter-state loads, book a dedicated Toyota Hiace or Coaster from New Booking.
+          <div className="rounded-2xl border border-gold/25 bg-gold/5 p-5">
+            <h3 className="font-semibold text-white">Moving a lot at once?</h3>
+            <p className="mt-2 text-xs leading-5 text-gray-400">
+              For bulky or inter-state loads, book a whole Toyota Hiace or Coaster instead.
             </p>
+            <Link href="/bookings/new" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-gold hover:underline">
+              Book a vehicle <ChevronRight size={15} />
+            </Link>
           </div>
-        </div>
+        </aside>
       </div>
-
-      <section className="rounded-2xl border border-border bg-surface p-6">
-        <h2 className="text-base font-semibold text-white">Your courier requests</h2>
-        {requests.isLoading ? (
-          <p className="mt-3 text-sm text-white/50">Loading…</p>
-        ) : requests.isError ? (
-          <p className="mt-3 text-sm text-white/50">Couldn&apos;t load your requests right now.</p>
-        ) : !requests.data?.items.length ? (
-          <p className="mt-3 text-sm text-white/50">No requests yet.</p>
-        ) : (
-          <ul className="mt-4 divide-y divide-border">
-            {requests.data.items.map((r) => (
-              <li key={r.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 truncate text-sm text-white">
-                    <MapPin size={14} className="shrink-0 text-gold" />
-                    {r.pickupAddress} → {r.dropoffAddress}
-                  </p>
-                  <p className="mt-0.5 text-xs text-white/50">
-                    {r.goodsDescription} · {r.sizeCategory} · to {r.recipientName}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-3">
-                  <span className="text-xs text-white/40">
-                    {new Date(r.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
-                  </span>
-                  <RequestState request={r} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

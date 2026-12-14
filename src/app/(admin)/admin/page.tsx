@@ -16,6 +16,7 @@ import { extractApiError } from '@/lib/api/client';
 import { getMetricsSummary, getMetricsTrends, getOperationsSnapshot } from '@/lib/api/operations';
 import { formatCurrency } from '@/lib/utils';
 import { fleetLabel } from '@/lib/fleet';
+import { BookingStatusPill } from '@/components/ui/BookingStatusPill';
 
 function formatDate(value: string | null) {
   if (!value) return 'Date to be confirmed';
@@ -199,7 +200,7 @@ export default function AdminOverviewPage() {
                       <span className="block truncate text-sm font-semibold text-white">{booking.reference} · {booking.route}</span>
                       <span className="mt-1 block truncate text-xs text-gray-500">{booking.customer} · {fleetLabel(booking.vehicles, booking.vehicleType ?? 'Vehicle pending')} · {formatDate(booking.pickupDate)}</span>
                     </span>
-                    <span className="shrink-0 rounded-full bg-blue-400/10 px-2 py-1 text-[10px] capitalize text-blue-200">{booking.status.replaceAll('_', ' ')}</span>
+                    <BookingStatusPill status={booking.status} />
                   </Link>
                 </li>
               ))}
