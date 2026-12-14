@@ -31,6 +31,8 @@ export interface RoadSceneHandle {
   /** Hovering the card: speed up and flare the headlights. */
   setBoost(on: boolean): void;
   resize(width: number, height: number): void;
+  /** Draws a frame right now, so the canvas can be copied in the same task (theme-switch snapshot). */
+  renderNow(): void;
   start(): void;
   stop(): void;
   dispose(): void;
@@ -418,6 +420,9 @@ export function createRoadScene(
       boost = on;
       applyLights();
       if (!opts.motion) frame(0);
+    },
+    renderNow() {
+      frame(0);
     },
     resize(w, h) {
       width = Math.max(1, w);

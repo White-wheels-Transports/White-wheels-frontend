@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Color } from 'three';
 import { VehicleScene, type SceneKind } from './VehicleScene';
 import type { RoadSceneHandle, ScenePalette } from '@/components/three/roadScene';
+import { THEME_SNAPSHOT_EVENT } from '@/components/ui/ThemeToggle';
 
 /**
  * Fleet card scene: a White Wheels vehicle cruising down a night (dark mode) or
@@ -85,6 +86,9 @@ export function RoadScene({ kind, className = '' }: { kind: SceneKind; className
     card.addEventListener('mouseenter', enter);
     card.addEventListener('mouseleave', leave);
     document.addEventListener('visibilitychange', run);
+    // The theme switch copies the screen; a WebGL canvas is blank once composited, so draw a fresh frame first.
+    const snapshot = () => handle?.renderNow();
+    window.addEventListener(THEME_SNAPSHOT_EVENT, snapshot);
 
     return () => {
       disposed = true;
@@ -94,6 +98,7 @@ export function RoadScene({ kind, className = '' }: { kind: SceneKind; className
       card.removeEventListener('mouseenter', enter);
       card.removeEventListener('mouseleave', leave);
       document.removeEventListener('visibilitychange', run);
+      window.removeEventListener(THEME_SNAPSHOT_EVENT, snapshot);
       handle?.dispose();
       handle = null;
       setReady(false);
