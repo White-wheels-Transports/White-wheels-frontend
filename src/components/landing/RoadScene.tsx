@@ -12,7 +12,8 @@ import { THEME_SNAPSHOT_EVENT } from '@/components/ui/ThemeToggle';
  *
  * three.js loads only once the card nears the viewport, renders only while the
  * card is on screen and the tab is visible, and honours reduced motion with a
- * still frame. Until the first frame (or if WebGL is unavailable) the SVG
+ * still frame. All cards share one WebGL renderer and one animation loop, and
+ * are built one at a time (see roadScene.ts). Until the first frame (or if WebGL is unavailable) the SVG
  * scene shows instead. Hovering the card speeds the vehicle up.
  */
 export function RoadScene({ kind, className = '' }: { kind: SceneKind; className?: string }) {
@@ -45,7 +46,7 @@ export function RoadScene({ kind, className = '' }: { kind: SceneKind; className
         if (disposed) return;
         const palette = () => readPalette(wrap, (r, g, b) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace));
         let shown = false;
-        handle = createRoadScene(canvas, kind, palette(), {
+        const created = await createRoadScene(canvas, kind, palette(), {
           motion,
           onFrame: () => {
             if (!shown) {
@@ -54,6 +55,13 @@ export function RoadScene({ kind, className = '' }: { kind: SceneKind; className
             }
           },
         });
+        if (disposed) {
+          created.dispose();
+          return;
+        }
+        handle = created;
+        // Builds wait their turn: the theme may have changed since this one was queued.
+        handle.setPalette(palette());
         themeObserver.disconnect();
         themeObserver = new MutationObserver(() => handle?.setPalette(palette()));
         themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });

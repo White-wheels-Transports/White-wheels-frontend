@@ -49,24 +49,118 @@ interface Scroller {
   period: number;
 }
 
+/* ─── One renderer, one loop, one build at a time ─────────────────────
+ * Every card used to own a WebGL context. Contexts can't share compiled
+ * shaders, so each card compiled the same programs and built the same
+ * environment map, all in one go as the fleet section scrolled in (seconds of
+ * frozen page on a laptop GPU). Now one offscreen renderer draws every scene
+ * and each card copies its picture into a plain 2D canvas.
+ */
+
+let shared: { renderer: THREE.WebGLRenderer; env: THREE.Texture; pixelRatio: number } | null = null;
+
+function sharedRenderer() {
+  if (!shared) {
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    renderer.setPixelRatio(pixelRatio);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    shared = { renderer, env, pixelRatio };
+  }
+  return shared;
+}
+
+/** Draws `scene` into the bottom-left `w`×`h` of the shared canvas (grown, never shrunk, so sizes don't thrash). */
+function renderShared(scene: THREE.Scene, camera: THREE.Camera, w: number, h: number, exposure: number) {
+  const { renderer } = sharedRenderer();
+  const size = renderer.getSize(new THREE.Vector2());
+  if (size.x < w || size.y < h) renderer.setSize(Math.max(size.x, w), Math.max(size.y, h), false);
+  renderer.toneMappingExposure = exposure;
+  renderer.setViewport(0, 0, w, h);
+  renderer.render(scene, camera);
+  return renderer.domElement;
+}
+
+type Tick = (dt: number) => void;
+/** Each scene's time since it last drew. */
+const ticking = new Map<Tick, number>();
+let loopRaf = 0;
+let loopLast = 0;
+let loopFrame = 0;
+/**
+ * Each scene draws on every other display frame, and neighbouring cards take
+ * turns, so the GPU does half the work per frame while the page itself (scroll,
+ * hover) keeps the display's full rate. 30 fps is plenty for a cruising scene.
+ */
+function loop(now: number) {
+  const dt = loopLast ? Math.min(0.05, (now - loopLast) / 1000) : 0;
+  loopLast = now;
+  loopFrame++;
+  let i = 0;
+  for (const [tick, waited] of ticking) {
+    const due = waited + dt;
+    if ((loopFrame + i++) % 2 === 0) {
+      ticking.set(tick, 0);
+      tick(Math.min(0.1, due));
+    } else {
+      ticking.set(tick, due);
+    }
+  }
+  loopRaf = ticking.size ? requestAnimationFrame(loop) : 0;
+}
+function startTick(tick: Tick) {
+  if (ticking.has(tick)) return;
+  ticking.set(tick, 0);
+  if (!loopRaf) {
+    loopLast = 0;
+    loopRaf = requestAnimationFrame(loop);
+  }
+}
+
+/** Builds run one after another, each in an idle moment, so scrolling stays smooth. */
+let buildQueue: Promise<unknown> = Promise.resolve();
+const idle = () =>
+  new Promise<void>((resolve) => {
+    if ('requestIdleCallback' in window) window.requestIdleCallback(() => resolve(), { timeout: 600 });
+    else setTimeout(resolve, 30);
+  });
+
 export function createRoadScene(
   canvas: HTMLCanvasElement,
   kind: VehicleKind,
   palette: ScenePalette,
   opts: { motion: boolean; onFrame?: () => void },
-): RoadSceneHandle {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+): Promise<RoadSceneHandle> {
+  const built = buildQueue.then(async () => {
+    await idle();
+    const handle = buildRoadScene(canvas, kind, palette, opts);
+    await handle.ready;
+    return handle;
+  });
+  buildQueue = built.catch(() => undefined);
+  return built;
+}
+
+function buildRoadScene(
+  canvas: HTMLCanvasElement,
+  kind: VehicleKind,
+  palette: ScenePalette,
+  opts: { motion: boolean; onFrame?: () => void },
+): RoadSceneHandle & { ready: Promise<void> } {
+  const { renderer, env, pixelRatio } = sharedRenderer();
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) throw new Error('2D canvas unavailable');
+  let exposure = 1;
 
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = env;
 
   const camera = new THREE.PerspectiveCamera(22, 2, 0.5, 400);
-  const disposables: { dispose(): void }[] = [pmrem, env];
+  const disposables: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T) => (disposables.push(x), x);
 
   /* ─── Lights ─── */
@@ -332,7 +426,7 @@ export function createRoadScene(
     key.position.set(p.night ? 10 : -8, 12, p.night ? -4 : 8);
     rimLight.intensity = p.night ? 1.2 : 0.4;
     scene.environmentIntensity = p.night ? 0.32 : 0.6;
-    renderer.toneMappingExposure = p.night ? 1.05 : 0.82;
+    exposure = p.night ? 1.05 : 0.82;
 
     stars.visible = p.night;
     moon.visible = p.night;
@@ -381,8 +475,8 @@ export function createRoadScene(
   }
 
   /* ─── Loop ─── */
-  let raf = 0;
-  let last = 0;
+  let compiled = false;
+  let disposed = false;
   let speed = opts.motion ? CRUISE : 0;
   let dist = 0;
   let clock = 0;
@@ -403,15 +497,20 @@ export function createRoadScene(
       vehicle.group.position.y = bob;
       mirror.position.y = bob;
     }
-    renderer.render(scene, camera);
+    if (!compiled || disposed) return;
+    const src = renderShared(scene, camera, width, height, exposure);
+    const pw = canvas.width;
+    const ph = canvas.height;
+    // The viewport sits at the bottom-left of the shared canvas (GL's origin).
+    ctx!.drawImage(src, 0, src.height - ph, pw, ph, 0, 0, pw, ph);
     opts.onFrame?.();
   }
 
-  function tick(now: number) {
-    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
-    last = now;
-    frame(dt);
-    raf = requestAnimationFrame(tick);
+  const tick: Tick = (dt) => frame(dt);
+
+  function sizeCanvas() {
+    canvas.width = Math.max(1, Math.round(width * pixelRatio));
+    canvas.height = Math.max(1, Math.round(height * pixelRatio));
   }
 
   const handle: RoadSceneHandle = {
@@ -427,35 +526,37 @@ export function createRoadScene(
     resize(w, h) {
       width = Math.max(1, w);
       height = Math.max(1, h);
-      renderer.setSize(width, height, false);
+      sizeCanvas();
       frameCamera();
       frame(0);
     },
     start() {
-      if (!opts.motion || raf) return;
-      last = 0;
-      raf = requestAnimationFrame(tick);
+      if (opts.motion) startTick(tick);
     },
     stop() {
-      cancelAnimationFrame(raf);
-      raf = 0;
+      ticking.delete(tick);
     },
     dispose() {
+      disposed = true;
       handle.stop();
       vehicle.dispose();
       const skyMap = (sky.material as THREE.MeshBasicMaterial).map;
       skyMap?.dispose();
       disposables.forEach((d) => d.dispose());
-      renderer.dispose();
-      renderer.forceContextLoss();
     },
   };
 
   const rect = canvas.getBoundingClientRect();
   width = Math.max(1, rect.width);
   height = Math.max(1, rect.height);
-  renderer.setSize(width, height, false);
+  sizeCanvas();
   frameCamera();
   setPalette(palette);
-  return handle;
+  // Shaders compile in the background where the browser supports it
+  // (KHR_parallel_shader_compile); the second card onwards reuses them.
+  const ready = renderer.compileAsync(scene, camera).then(() => {
+    compiled = true;
+    frame(0);
+  });
+  return Object.assign(handle, { ready });
 }
