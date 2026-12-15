@@ -14,6 +14,22 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
+/** ₦1.2M, ₦476.5K: short naira for axes and tight spaces. */
+export function formatNairaCompact(amount: number, digits = 2): string {
+  return new Intl.NumberFormat('en-NG', {
+    style: 'currency', currency: 'NGN', notation: 'compact', maximumFractionDigits: digits,
+  }).format(amount);
+}
+
+/**
+ * Naira that stays readable as it grows: exact whole naira under ₦1M
+ * (₦476,503), then compact (₦1.26M, ₦125.55M, ₦1.26B). Pair it with the exact
+ * value in a title where the precise figure matters.
+ */
+export function formatNairaShort(amount: number): string {
+  return Math.abs(amount) < 1_000_000 ? formatCurrency(Math.round(amount)) : formatNairaCompact(amount);
+}
+
 export function getInitials(name: string): string {
   return name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
 }

@@ -29,6 +29,7 @@ const config: Config = {
         white: "rgb(var(--fg) / <alpha-value>)",
         gray: {
           ...colors.gray,
+          200: "rgb(var(--gray-200) / <alpha-value>)",
           300: "rgb(var(--gray-300) / <alpha-value>)",
           400: "rgb(var(--gray-400) / <alpha-value>)",
           500: "rgb(var(--gray-500) / <alpha-value>)",

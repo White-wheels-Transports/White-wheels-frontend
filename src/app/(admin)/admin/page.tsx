@@ -12,10 +12,11 @@ import {
   CircleDollarSign,
   RefreshCw,
 } from 'lucide-react';
-import { BookingStatusChart, PopularRoutesChart, RevenueTrendChart } from '@/components/admin/OverviewCharts';
+import { BookingStatusChart, PopularRoutesChart } from '@/components/admin/OverviewCharts';
+import { RevenueTrendChart } from '@/components/admin/RevenueChart';
 import { extractApiError } from '@/lib/api/client';
-import { getMetricsSummary, getMetricsTrends, getOperationsSnapshot } from '@/lib/api/operations';
-import { formatCurrency } from '@/lib/utils';
+import { getMetricsSummary, getOperationsSnapshot } from '@/lib/api/operations';
+import { formatCurrency, formatNairaShort } from '@/lib/utils';
 import { fleetLabel } from '@/lib/fleet';
 import { BookingStatusPill } from '@/components/ui/BookingStatusPill';
 
@@ -36,12 +37,15 @@ function formatDate(value: string | null) {
 function MetricCard({
   label,
   value,
+  exact,
   detail,
   icon: Icon,
 }: {
   label: string;
   /** null while loading. */
   value: string | null;
+  /** The precise figure, shown on hover when `value` is shortened. */
+  exact?: string;
   detail: string;
   icon: typeof Banknote;
 }) {
@@ -56,7 +60,7 @@ function MetricCard({
       {value === null ? (
         <div className="mt-3 flex h-7 items-center sm:h-8"><div className="h-6 w-28 animate-pulse rounded-md bg-surface-raised" /></div>
       ) : (
-        <p className="mt-3 break-words text-xl font-black text-white sm:text-2xl">{value}</p>
+        <p title={exact} className="mt-3 truncate text-xl font-black tabular-nums text-white sm:text-2xl">{value}</p>
       )}
       <p className="mt-1 min-h-8 text-xs leading-4 text-gray-500">{detail}</p>
     </article>
@@ -65,11 +69,9 @@ function MetricCard({
 
 export default function AdminOverviewPage() {
   const metrics = useQuery({ queryKey: ['admin-metrics', 'summary'], queryFn: () => getMetricsSummary() });
-  const trends = useQuery({ queryKey: ['admin-metrics', 'trends'], queryFn: () => getMetricsTrends() });
   const operations = useQuery({ queryKey: ['admin-metrics', 'operations'], queryFn: getOperationsSnapshot });
   const summary = metrics.data;
   const snapshot = operations.data;
-  const trendRows = trends.data ?? [];
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
@@ -114,31 +116,33 @@ export default function AdminOverviewPage() {
       <section aria-label="Business metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label="Net revenue · 30 days"
-          value={summary ? formatCurrency(summary.revenue.netRevenueKobo / 100) : metrics.isPending ? null : 'Unavailable'}
-          detail={summary ? `${formatCurrency(summary.revenue.collectedKobo / 100)} collected · ${formatCurrency(summary.revenue.refundedKobo / 100)} refunded` : 'Verified payments less processed refunds'}
+          value={summary ? formatNairaShort(summary.revenue.netRevenueKobo / 100) : metrics.isPending ? null : 'Unavailable'}
+          exact={summary ? formatCurrency(summary.revenue.netRevenueKobo / 100) : undefined}
+          detail={summary ? `${formatNairaShort(summary.revenue.collectedKobo / 100)} collected · ${formatNairaShort(summary.revenue.refundedKobo / 100)} refunded` : 'Verified payments less processed refunds'}
           icon={Banknote}
         />
         <MetricCard
           label="Requests created"
-          value={summary ? String(summary.bookings.created) : metrics.isPending ? null : 'Unavailable'}
+          value={summary ? summary.bookings.created.toLocaleString('en-NG') : metrics.isPending ? null : 'Unavailable'}
           detail={summary ? `${summary.bookings.conversionRatePercent}% conversion · ${summary.bookings.cancellationRatePercent}% cancelled` : 'Rolling 30-day window'}
           icon={ClipboardList}
         />
         <MetricCard
           label="Outstanding balances"
-          value={summary ? formatCurrency(summary.revenue.outstandingBalanceKobo / 100) : metrics.isPending ? null : 'Unavailable'}
-          detail={summary ? `${summary.revenue.partPaidBookings} part-paid bookings` : 'Current balance due'}
+          value={summary ? formatNairaShort(summary.revenue.outstandingBalanceKobo / 100) : metrics.isPending ? null : 'Unavailable'}
+          exact={summary ? formatCurrency(summary.revenue.outstandingBalanceKobo / 100) : undefined}
+          detail={summary ? `${summary.revenue.partPaidBookings.toLocaleString('en-NG')} part-paid booking${summary.revenue.partPaidBookings === 1 ? '' : 's'}` : 'Current balance due'}
           icon={CircleDollarSign}
         />
         <MetricCard
           label="Upcoming trips"
-          value={snapshot ? String(snapshot.upcomingNext7Days.count) : operations.isPending ? null : 'Unavailable'}
+          value={snapshot ? snapshot.upcomingNext7Days.count.toLocaleString('en-NG') : operations.isPending ? null : 'Unavailable'}
           detail="Confirmed or part-paid in the next 7 days"
           icon={CalendarClock}
         />
       </section>
 
-      <RevenueTrendChart rows={trendRows} loading={trends.isPending} error={trends.isError} />
+      <RevenueTrendChart />
 
       <section className="grid min-w-0 gap-5 xl:grid-cols-2">
         <BookingStatusChart

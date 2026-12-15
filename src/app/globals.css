@@ -40,6 +40,7 @@ html.dark,
   --fg: 255 255 255;          /* text-white */
   --gold: 255 170 0;          /* #FFAA00 */
   --gold-text: 255 170 0;     /* gold text is the plain brand gold in dark mode */
+  --gray-200: 229 231 235;
   --gray-300: 209 213 219;
   --gray-400: 156 163 175;
   --gray-500: 107 114 128;
@@ -69,6 +70,9 @@ html.dark,
   --bubble-in-fg: 240 240 240;
   --bubble-tick-read: 56 189 248;
   --chat-wall: 13 13 13;
+  /* Chart series, checked for colour-blind separation on this surface. */
+  --chart-1: 209 139 0;       /* #D18B00 brand gold, toned into the dark band */
+  --chart-2: 91 141 239;      /* #5B8DEF */
 }
 
 html.light,
@@ -81,6 +85,9 @@ html.light,
   --fg: 17 17 17;             /* primary text becomes near-black */
   --gold: 255 170 0;          /* buttons/fills keep the bright brand gold */
   --gold-text: 176 112 0;     /* gold TEXT is deepened for contrast on white */
+  --chart-1: 176 112 0;       /* #B07000 */
+  --chart-2: 59 111 216;      /* #3B6FD8 */
+  --gray-200: 31 41 55;
   --gray-300: 55 65 81;       /* greys flip so contrast is kept */
   --gray-400: 75 85 99;
   --gray-500: 107 114 128;
