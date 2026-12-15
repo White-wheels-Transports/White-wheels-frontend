@@ -21,12 +21,15 @@ import {
   type AssignmentConflict,
 } from '@/lib/api/fleet';
 import type { VehicleLine } from '@/types/booking';
+import { Select } from '@/components/ui/Select';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 const CAN_ASSIGN: readonly string[] = ['partially_paid', 'confirmed', 'in_progress'];
 const CAN_COMPLETE: readonly string[] = ['confirmed', 'in_progress'];
 const when = (iso: string) => format(new Date(iso), 'd MMM, HH:mm');
-const select =
+const field =
   'h-10 w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white focus:border-gold/60 focus:outline-none';
+const pick = 'h-10 rounded-lg bg-surface-raised';
 
 function conflictsOf(error: unknown): AssignmentConflict[] {
   if (!isAxiosError(error)) return [];
@@ -89,7 +92,17 @@ export function AssignmentPanel({ bookingId, status, lines }: { bookingId: strin
       </div>
 
       {data.isLoading ? (
-        <div className="mt-4 h-20 animate-pulse rounded-xl bg-surface-raised" />
+        <div role="status" aria-label="Loading assignments" className="mt-4 rounded-xl border border-border bg-surface-raised/40 p-3">
+          <div className="flex items-start gap-3">
+            <Skeleton variant="circular" className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton variant="text" className="w-32" />
+              <Skeleton variant="text" className="h-3 w-24" />
+              <Skeleton variant="text" className="h-3 w-44 max-w-full" />
+              <Skeleton variant="text" className="h-2.5 w-52 max-w-full" />
+            </div>
+          </div>
+        </div>
       ) : (
         <>
           {active.length > 0 && (
@@ -162,7 +175,7 @@ export function AssignmentPanel({ bookingId, status, lines }: { bookingId: strin
             (completing ? (
               <div className="mt-4 space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
                 <p className="text-xs text-gray-300">Close this trip? Its drivers and vehicles become free for other bookings.</p>
-                <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Note (optional)" className={select} />
+                <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Note (optional)" className={field} />
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setCompleting(false)} className="flex-1 rounded-lg border border-border py-2 text-xs font-semibold text-gray-300">
                     Cancel
@@ -255,38 +268,37 @@ function AssignForm({
     >
       <p className="text-xs font-semibold text-gray-300">{replacing ? `Replace ${replacing.driver.name}` : 'Assign a driver'}</p>
       {lines.length > 1 && !replacing && (
-        <select
-          aria-label="Vehicle type"
+        <Select
+          ariaLabel="Vehicle type"
           value={typeSlug}
-          onChange={(e) => {
-            setTypeSlug(e.target.value);
+          onChange={(slug) => {
+            setTypeSlug(slug);
             setVehicleId('');
           }}
-          className={select}
-        >
-          {lines.map((l) => (
-            <option key={l.slug} value={l.slug}>
-              {l.name}
-            </option>
-          ))}
-        </select>
+          className={pick}
+          options={lines.map((l) => ({ value: l.slug, label: l.name }))}
+        />
       )}
-      <select aria-label="Driver" required value={driverId} onChange={(e) => setDriverId(e.target.value)} className={select}>
-        <option value="">{drivers.isLoading ? 'Loading drivers…' : drivers.data?.length ? 'Choose a driver…' : 'No drivers yet (add them under Drivers & vehicles)'}</option>
-        {drivers.data?.map((d) => (
-          <option key={d.id} value={d.id}>
-            {d.name} · {d.phone}
-          </option>
-        ))}
-      </select>
-      <select aria-label="Vehicle" required value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} className={select}>
-        <option value="">{vehicles.isLoading ? 'Loading vehicles…' : vehicles.data?.length ? 'Choose a vehicle…' : 'No vehicles of this type yet'}</option>
-        {vehicles.data?.map((v) => (
-          <option key={v.id} value={v.id}>
-            {v.plate} · {v.colour} {v.model ?? ''}
-          </option>
-        ))}
-      </select>
+      <Select
+        ariaLabel="Driver"
+        required
+        value={driverId}
+        onChange={setDriverId}
+        className={pick}
+        placeholder={drivers.isLoading ? 'Loading drivers…' : drivers.data?.length ? 'Choose a driver…' : 'No drivers yet (add them under Drivers & vehicles)'}
+        searchPlaceholder="Search drivers"
+        options={(drivers.data ?? []).map((d) => ({ value: d.id, label: d.name, hint: d.phone }))}
+      />
+      <Select
+        ariaLabel="Vehicle"
+        required
+        value={vehicleId}
+        onChange={setVehicleId}
+        className={pick}
+        placeholder={vehicles.isLoading ? 'Loading vehicles…' : vehicles.data?.length ? 'Choose a vehicle…' : 'No vehicles of this type yet'}
+        searchPlaceholder="Search plates"
+        options={(vehicles.data ?? []).map((v) => ({ value: v.id, label: v.plate, hint: [v.colour, v.model].filter(Boolean).join(' ') }))}
+      />
 
       {conflicts.length > 0 && (
         <div role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">

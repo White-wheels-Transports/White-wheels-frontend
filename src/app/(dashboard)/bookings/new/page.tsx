@@ -12,7 +12,7 @@ import {
   MapPin,
   Package,
 } from 'lucide-react';
-import { FleetPicker, isFleetValid } from '@/components/booking/FleetPicker';
+import { FleetPicker, FleetPickerSkeleton, isFleetValid } from '@/components/booking/FleetPicker';
 import { fleetLines, fleetTotals, toVehiclesInput } from '@/lib/fleet';
 import { TRIP_TYPES, needsReturnDate, tripTypeLabel } from '@/types/booking';
 import { getBookingLimits } from '@/lib/api/bookings';
@@ -25,6 +25,7 @@ import { ROUTES } from '@/lib/constants';
 import { createBooking } from '@/lib/api/bookings';
 import { extractApiError } from '@/lib/api/client';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
+import { StateSelect } from '@/components/ui/StateSelect';
 import {
   estimatePrice,
   getPublicRates,
@@ -171,7 +172,7 @@ function Step2() {
       </div>
 
       {types.isPending ? (
-        <div className="grid gap-4 sm:grid-cols-2">{[1, 2].map((item) => <div key={item} className="h-52 animate-pulse rounded-2xl bg-surface" />)}</div>
+        <FleetPickerSkeleton />
       ) : types.isError ? (
         <div className="rounded-xl border border-red-400/20 p-4 text-sm text-red-200">
           Vehicle choices could not be loaded: {extractApiError(types.error)}
@@ -226,14 +227,10 @@ function Step3() {
       {states.isError && <p role="alert" className="text-sm text-red-200">State options couldn&apos;t be loaded: {extractApiError(states.error)}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm text-gray-400">Pickup state
-          <select value={originState} onChange={(event) => setField('originState', event.target.value)} className="mt-1.5 block w-full rounded-xl border border-border bg-surface px-4 py-3 text-white">
-            <option value="">Select pickup state</option>{states.data?.filter((item) => item.canBeOrigin).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
-          </select>
+          <StateSelect value={originState} onChange={(value) => setField('originState', value)} options={states.data?.filter((item) => item.canBeOrigin) ?? []} placeholder="Select pickup state" ariaLabel="Pickup state" disabled={states.isPending} className="mt-1.5 h-12" />
         </label>
         <label className="text-sm text-gray-400">Destination state
-          <select value={destinationState} onChange={(event) => setField('destinationState', event.target.value)} className="mt-1.5 block w-full rounded-xl border border-border bg-surface px-4 py-3 text-white">
-            <option value="">Select destination state</option>{states.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
-          </select>
+          <StateSelect value={destinationState} onChange={(value) => setField('destinationState', value)} options={states.data ?? []} placeholder="Select destination state" ariaLabel="Destination state" disabled={states.isPending} className="mt-1.5 h-12" />
         </label>
       </div>
       {[

@@ -20,6 +20,9 @@ import {
 import toast from 'react-hot-toast';
 import { Input } from '@/components/ui/Input';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
+import { Select } from '@/components/ui/Select';
+import { StateSelect } from '@/components/ui/StateSelect';
+import { digitsOnly, wholeNumberInput } from '@/lib/number-input';
 import { createAdminBooking, exportAdminBookings, listAdminBookings } from '@/lib/api/bookings';
 import { extractApiError } from '@/lib/api/client';
 import { formatCurrency } from '@/lib/utils';
@@ -32,6 +35,9 @@ import { FleetPicker } from '@/components/booking/FleetPicker';
 import { fleetLines, toVehiclesInput, type FleetSelection } from '@/lib/fleet';
 import { BookingStatusPill } from '@/components/ui/BookingStatusPill';
 import { paymentStatusLabel } from '@/lib/status';
+import { Skeleton } from '@/components/ui/Skeleton';
+
+const formSelect = 'mt-1.5 h-[46px] rounded-lg bg-surface-raised';
 
 const STATUSES: { label: string; value: TripStatus | '' }[] = [
   { label: 'All requests', value: '' },
@@ -198,14 +204,14 @@ export default function AdminBookingsPage() {
           <div className="sm:col-span-2 lg:col-span-4">
             <CustomerPicker value={bookFor} onChange={setBookFor} />
           </div>
-          <label className="text-xs font-semibold text-gray-400">Trip type<select value={draft.tripType} onChange={(event) => setDraft({ ...draft, tripType: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white">{TRIP_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select></label>
-          <label className="text-xs font-semibold text-gray-400">Origin state<select required value={draft.originState} onChange={(event) => setDraft({ ...draft, originState: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="">Choose state</option>{states.data?.filter((item) => item.canBeOrigin).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
-          <label className="text-xs font-semibold text-gray-400">Destination state<select required value={draft.destinationState} onChange={(event) => setDraft({ ...draft, destinationState: event.target.value })} className="mt-1.5 block h-[46px] w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-white"><option value="">Choose state</option>{states.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+          <label className="text-xs font-semibold text-gray-400">Trip type<Select value={draft.tripType} onChange={(tripType) => setDraft({ ...draft, tripType })} options={TRIP_TYPES.map((t) => ({ value: t.value, label: t.label }))} className={formSelect} /></label>
+          <label className="text-xs font-semibold text-gray-400">Origin state<StateSelect required ariaLabel="Origin state" placeholder="Choose state" value={draft.originState} onChange={(originState) => setDraft({ ...draft, originState })} options={states.data?.filter((item) => item.canBeOrigin) ?? []} className={formSelect} /></label>
+          <label className="text-xs font-semibold text-gray-400">Destination state<StateSelect required ariaLabel="Destination state" placeholder="Choose state" value={draft.destinationState} onChange={(destinationState) => setDraft({ ...draft, destinationState })} options={states.data ?? []} className={formSelect} /></label>
           <Input required minLength={3} maxLength={300} label="Pickup address" value={draft.pickupLocation} onChange={(event) => setDraft({ ...draft, pickupLocation: event.target.value })} />
           <Input required minLength={3} maxLength={300} label="Destination address" value={draft.dropoffLocation} onChange={(event) => setDraft({ ...draft, dropoffLocation: event.target.value })} />
           <DateTimePicker label="Pickup date and time" value={draft.pickupDate} onChange={(value) => setDraft({ ...draft, pickupDate: value ?? '' })} />
           {needsReturnDate(draft.tripType) && <DateTimePicker label="Return date and time" value={draft.returnDate} minValue={draft.pickupDate} onChange={(value) => setDraft({ ...draft, returnDate: value ?? '' })} />}
-          <Input required type="number" min={1} max={10000} label="Passengers" value={draft.groupSize} onChange={(event) => setDraft({ ...draft, groupSize: event.target.value })} />
+          <Input required {...wholeNumberInput} label="Passengers" value={draft.groupSize} onChange={(event) => setDraft({ ...draft, groupSize: digitsOnly(event.target.value) })} />
           <div className="sm:col-span-2 lg:col-span-4">
             <p className="mb-2 text-xs font-semibold text-gray-400">Vehicles</p>
             <FleetPicker compact types={vehicles.data ?? []} value={fleet} onChange={setFleet} groupSize={Number(draft.groupSize) || 0} />
@@ -229,21 +235,16 @@ export default function AdminBookingsPage() {
               setPage(1);
             }}
           />
-          <label className="block">
-            <span className="sr-only">Status</span>
-            <select
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value as TripStatus | '');
-                setPage(1);
-              }}
-              className="h-[46px] w-full rounded-lg border border-border bg-surface px-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-gold"
-            >
-              {STATUSES.map((item) => (
-                <option key={item.label} value={item.value}>{item.label}</option>
-              ))}
-            </select>
-          </label>
+          <Select
+            ariaLabel="Status"
+            value={status}
+            onChange={(next) => {
+              setStatus(next);
+              setPage(1);
+            }}
+            options={STATUSES.map((item) => ({ value: item.value, label: item.label }))}
+            className="h-[46px] rounded-lg"
+          />
         </div>
       </section>
 
@@ -251,18 +252,18 @@ export default function AdminBookingsPage() {
         <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-6">
           <div>
             <h2 className="font-bold text-white">All requests</h2>
-            <p className="mt-1 text-xs text-gray-500">
-              Showing {data?.items.length ?? 0} of {data?.total ?? 0}
-            </p>
+            {data ? (
+              <p className="mt-1 text-xs text-gray-500">
+                Showing {data.items.length} of {data.total}
+              </p>
+            ) : (
+              <Skeleton variant="text" className="mt-1.5 h-3 w-24" />
+            )}
           </div>
         </div>
 
         {requests.isPending ? (
-          <div className="space-y-3 p-5 sm:p-6" aria-label="Loading booking requests">
-            {[0, 1, 2, 3].map((item) => (
-              <div key={item} className="h-32 animate-pulse rounded-xl bg-surface-raised" />
-            ))}
-          </div>
+          <RequestsSkeleton />
         ) : requests.isError ? (
           <div className="px-6 py-14 text-center">
             <p className="font-semibold text-white">Booking requests couldn&apos;t be loaded</p>
@@ -393,5 +394,45 @@ export default function AdminBookingsPage() {
         )}
       </section>
     </div>
+  );
+}
+
+const bar = 'animate-pulse rounded bg-surface-raised';
+
+/** Loading rows laid out like a booking request: trip, customer, then money. */
+function RequestsSkeleton() {
+  return (
+    <ul role="status" aria-label="Loading booking requests" className="divide-y divide-border">
+      {[0, 1, 2, 3].map((i) => (
+        <li key={i} className="px-5 py-5 sm:px-6">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="min-w-0 flex-1 space-y-3">
+              <div className="flex items-center gap-2">
+                <div className={`h-4 w-24 ${bar}`} />
+                <div className="h-6 w-20 animate-pulse rounded-full bg-surface-raised" />
+              </div>
+              <div className={`h-3.5 ${i % 2 ? 'w-2/3' : 'w-1/2'} ${bar}`} />
+              <div className="flex flex-wrap gap-4">
+                <div className={`h-2.5 w-28 ${bar}`} />
+                <div className={`h-2.5 w-20 ${bar}`} />
+                <div className={`h-2.5 w-24 ${bar}`} />
+              </div>
+            </div>
+            <div className="space-y-2 xl:w-64 xl:shrink-0 xl:pl-5">
+              <div className={`h-3.5 w-32 ${bar}`} />
+              <div className={`h-2.5 w-28 ${bar}`} />
+              <div className={`h-2.5 w-40 ${bar}`} />
+            </div>
+            <div className="flex items-center justify-between gap-5 border-t border-border pt-3 xl:w-56 xl:shrink-0 xl:justify-end xl:border-0 xl:pt-0">
+              <div className="space-y-2 xl:flex xl:flex-col xl:items-end">
+                <div className={`h-3.5 w-24 ${bar}`} />
+                <div className={`h-2.5 w-20 ${bar}`} />
+              </div>
+              <div className="h-9 w-9 animate-pulse rounded-xl bg-surface-raised" />
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

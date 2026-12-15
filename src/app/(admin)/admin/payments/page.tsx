@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { AlertTriangle, Info, Loader2, RefreshCw, Search, X } from 'lucide-react';
@@ -25,6 +25,8 @@ import {
   type ProviderTransactionQuery,
   type TxOutcome,
 } from '@/lib/api/provider-transactions';
+import { DateRangePicker, rangeToIso, type DateRangeValue } from '@/components/ui/DatePicker';
+import { Select } from '@/components/ui/Select';
 import { CellMain, CellSub, Table, TableCard, TableMessage, TablePager, TableSkeleton, TBody, Td, Th, THead, Tr } from '@/components/ui/DataTable';
 
 const when = (iso: string | null) => (iso ? format(new Date(iso), 'd MMM yyyy, HH:mm') : '—');
@@ -40,13 +42,34 @@ function OutcomePill({ outcome }: { outcome: TxOutcome }) {
   );
 }
 
-export default function AdminPaymentsPage() {
-  const [reference, setReference] = useState('');
-  const [looked, setLooked] = useState('');
+const isEmail = (value: string) => /^\S+@\S+\.\S+$/.test(value);
 
-  const lookFor = (value: string) => {
-    setReference(value);
-    setLooked(value);
+export default function AdminPaymentsPage() {
+  const [text, setText] = useState('');
+  /** A reference being looked up at every provider. */
+  const [looked, setLooked] = useState('');
+  /** A customer email the transaction list is filtered by. */
+  const [email, setEmail] = useState('');
+  const typedEmail = text.includes('@');
+
+  const search = (value: string) => {
+    const v = value.trim();
+    if (v.includes('@')) {
+      if (!isEmail(v)) return;
+      setEmail(v);
+      setLooked('');
+    } else if (v.length >= 3) {
+      setLooked(v);
+    }
+  };
+  const clear = () => {
+    setText('');
+    setLooked('');
+    setEmail('');
+  };
+  const open = (reference: string) => {
+    setText(reference);
+    setLooked(reference);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -61,29 +84,42 @@ export default function AdminPaymentsPage() {
       </div>
 
       <section className="rounded-2xl border border-border bg-surface p-5">
-        <h2 className="font-bold text-white">Find a payment</h2>
-        <p className="mt-0.5 text-sm text-gray-500">
-          Paste the reference the customer has: ours (WWP-…), Paystack&apos;s transaction id or Monnify&apos;s MNFY|… reference.
-        </p>
         <form
-          className="mt-4 flex flex-col gap-2 sm:flex-row"
+          className="flex flex-col gap-2 sm:flex-row"
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
-            if (reference.trim().length >= 3) setLooked(reference.trim());
+            search(text);
           }}
         >
           <label className="relative flex-1">
+            <span className="sr-only">Reference or customer email</span>
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
-            <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="e.g. WWP-ZR1JSCTQ3K4Y" className={cn(fieldClass, 'w-full pl-9 font-mono')} />
+            <input
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                if (!e.target.value) clear();
+              }}
+              placeholder="Payment reference (WWP-…, Paystack id, MNFY|…) or customer email"
+              className={cn(fieldClass, 'h-12 w-full pl-9 pr-9', typedEmail && text.length > 3 && !isEmail(text.trim()) && 'border-red-500/50')}
+            />
+            {text && (
+              <button type="button" aria-label="Clear search" onClick={clear} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-500 hover:bg-surface-raised hover:text-white">
+                <X size={14} />
+              </button>
+            )}
           </label>
-          <button type="submit" disabled={reference.trim().length < 3} className="rounded-xl bg-gold px-5 py-2.5 text-sm font-bold text-black disabled:opacity-50">
-            Look up
+          <button type="submit" disabled={typedEmail ? !isEmail(text.trim()) : text.trim().length < 3} className="h-12 rounded-xl bg-gold px-6 text-sm font-bold text-black disabled:opacity-50">
+            {typedEmail ? 'Show their payments' : 'Look up'}
           </button>
         </form>
-        {looked && <LookupResult reference={looked} onClear={() => { setLooked(''); setReference(''); }} />}
+        <p className="mt-2 text-xs text-gray-500">
+          A reference finds that payment at both providers; an email lists that customer&apos;s payments below.
+        </p>
+        {looked && <LookupResult reference={looked} onClear={clear} />}
       </section>
 
-      <Browser onOpen={lookFor} />
+      <Browser email={email} onClearEmail={clear} onOpen={open} />
     </div>
   );
 }
@@ -214,25 +250,22 @@ function TransactionDetail({ tx }: { tx: ProviderTransactionDetail }) {
   );
 }
 
-function Browser({ onOpen }: { onOpen: (reference: string) => void }) {
+function Browser({ email, onClearEmail, onOpen }: { email: string; onClearEmail: () => void; onOpen: (reference: string) => void }) {
   const providers = useQuery({ queryKey: providerTxKeys.providers, queryFn: listLookupProviders, staleTime: 5 * 60_000 });
   const [chosen, setChosen] = useState<ProviderName | null>(null);
   const [outcome, setOutcome] = useState<TxOutcome | ''>('');
-  const [email, setEmail] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [range, setRange] = useState<DateRangeValue>({ from: '', to: '' });
   const [page, setPage] = useState(1);
   const provider = chosen ?? providers.data?.[0] ?? null;
-  const emailOk = !email.trim() || /^\S+@\S+\.\S+$/.test(email.trim());
+  useEffect(() => setPage(1), [email]);
   const q: ProviderTransactionQuery | null = provider
     ? {
         provider,
         page,
         limit: 20,
         outcome,
-        email: emailOk ? email.trim() : '',
-        from: from ? new Date(`${from}T00:00:00`).toISOString() : '',
-        to: to ? new Date(`${to}T23:59:59.999`).toISOString() : '',
+        email,
+        ...rangeToIso(range),
       }
     : null;
   const list = useQuery({
@@ -247,9 +280,10 @@ function Browser({ onOpen }: { onOpen: (reference: string) => void }) {
     setPage(1);
   };
 
-  if (providers.isPending) return <div className="h-40 animate-pulse rounded-2xl bg-surface" />;
+  // While the provider list loads, the section below renders with its table in
+  // skeleton rows (the transactions query waits for a provider), so it doesn't jump.
   if (providers.isError) return <p className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm text-red-200">{extractApiError(providers.error)}</p>;
-  if (!provider) return <p className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-gray-500">No payment provider is set up on this server.</p>;
+  if (providers.isSuccess && !provider) return <p className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-gray-500">No payment provider is set up on this server.</p>;
 
   return (
     <section className="space-y-4">
@@ -258,7 +292,7 @@ function Browser({ onOpen }: { onOpen: (reference: string) => void }) {
           <h2 className="font-bold text-white">Recent transactions</h2>
           <p className="text-sm text-gray-500">Newest first, straight from the provider. Click a row for the full record.</p>
         </div>
-        {providers.data.length > 1 && (
+        {providers.data && providers.data.length > 1 && (
           <div className="flex gap-1 rounded-xl border border-border bg-surface p-1 text-sm">
             {providers.data.map((p) => (
               <button
@@ -274,33 +308,30 @@ function Browser({ onOpen }: { onOpen: (reference: string) => void }) {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 lg:flex">
-        <input
-          value={email}
-          onChange={(e) => reset(setEmail)(e.target.value)}
-          placeholder="Customer email"
-          className={cn(fieldClass, 'col-span-2 lg:flex-1', !emailOk && 'border-red-500/50')}
-          type="email"
+      <div className="flex flex-wrap items-center gap-2">
+        {email && (
+          <span className="inline-flex h-11 items-center gap-2 rounded-xl border border-gold/40 bg-gold/10 px-3 text-sm text-gold">
+            {email}
+            <button type="button" aria-label="Show everyone" onClick={onClearEmail} className="rounded p-0.5 hover:bg-gold/20">
+              <X size={13} />
+            </button>
+          </span>
+        )}
+        <Select
+          ariaLabel="Status"
+          value={outcome}
+          onChange={reset(setOutcome)}
+          className="w-44"
+          options={[{ value: '' as const, label: 'Any status' }, ...OUTCOMES.map((o) => ({ value: o, label: OUTCOME_LABEL[o] }))]}
         />
-        <select value={outcome} onChange={(e) => reset(setOutcome)(e.target.value as TxOutcome | '')} className={cn(fieldClass, 'col-span-2 lg:w-44')} aria-label="Status">
-          <option value="">Any status</option>
-          {OUTCOMES.map((o) => <option key={o} value={o}>{OUTCOME_LABEL[o]}</option>)}
-        </select>
-        <label className="relative">
-          <span className="pointer-events-none absolute left-3 top-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500">From</span>
-          <input type="date" value={from} max={to || undefined} onChange={(e) => reset(setFrom)(e.target.value)} className={cn(fieldClass, 'w-full pb-1.5 pt-4 lg:w-40')} aria-label="Started from" />
-        </label>
-        <label className="relative">
-          <span className="pointer-events-none absolute left-3 top-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500">To</span>
-          <input type="date" value={to} min={from || undefined} onChange={(e) => reset(setTo)(e.target.value)} className={cn(fieldClass, 'w-full pb-1.5 pt-4 lg:w-40')} aria-label="Started to" />
-        </label>
+        <DateRangePicker value={range} onChange={reset(setRange)} noFuture className="w-60" />
       </div>
 
-      {list.data?.searchedLatest && (
+      {provider && list.data?.searchedLatest ? (
         <p className="text-xs text-amber-300">
           {providerName(provider)} can only be filtered by status over its newest {list.data.searchedLatest} records. Narrow the dates to search older ones.
         </p>
-      )}
+      ) : null}
 
       {list.isError ? (
         <p className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm text-red-200">{extractApiError(list.error)}</p>
@@ -312,7 +343,7 @@ function Browser({ onOpen }: { onOpen: (reference: string) => void }) {
               <Th>Reference</Th>
               <Th>Customer</Th>
               <Th align="right">Amount</Th>
-              <Th>At {providerName(provider)}</Th>
+              <Th>At {provider ? providerName(provider) : 'provider'}</Th>
               <Th>Our booking</Th>
             </THead>
             <TBody>

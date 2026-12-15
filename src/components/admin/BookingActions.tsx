@@ -23,6 +23,10 @@ import { providerName } from '@/lib/api/refunds';
 import { formatCurrency } from '@/lib/utils';
 import { RefundActions, RefundStatusBadge } from './RefundActions';
 import { bookingStatusLabel } from '@/lib/status';
+import { Select } from '@/components/ui/Select';
+import { decimalInput, digitsOnly, wholeNumberInput } from '@/lib/number-input';
+
+const formSelect = 'mt-1 h-[38px] rounded-lg bg-surface-raised';
 
 function localDateTime(value: string | null) {
   if (!value) return '';
@@ -163,7 +167,7 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
             <label className="text-xs text-gray-400 sm:col-span-2">Destination address<input required value={route.dropoffLocation} onChange={(event) => setRoute({ ...route, dropoffLocation: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <DateTimePicker label="Pickup date and time" value={route.pickupDate} onChange={(value) => setRoute({ ...route, pickupDate: value ?? '' })} />
             {needsReturnDate(booking.tripType) && <DateTimePicker label="Return date and time" value={route.returnDate} minValue={route.pickupDate} onChange={(value) => setRoute({ ...route, returnDate: value ?? '' })} />}
-            <label className="text-xs text-gray-400">Passengers<input required type="number" min={1} max={10000} value={route.groupSize} onChange={(event) => setRoute({ ...route, groupSize: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
+            <label className="text-xs text-gray-400">Passengers<input required {...wholeNumberInput} maxLength={5} value={route.groupSize} onChange={(event) => setRoute({ ...route, groupSize: digitsOnly(event.target.value) })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <div className="sm:col-span-2">
               <p className="mb-2 text-xs text-gray-400">Vehicles</p>
               <FleetPicker compact types={vehicleTypes.data ?? []} value={fleet} onChange={setFleet} groupSize={Number(route.groupSize) || 0} />
@@ -189,10 +193,10 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
           )}
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] sm:items-end">
             {statusOptions.length > 1 && (
-              <label className="text-xs text-gray-400">New status<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white">{statusOptions.map((item) => <option key={item} value={item}>{bookingStatusLabel(item)}</option>)}</select></label>
+              <label className="text-xs text-gray-400">New status<Select ariaLabel="New status" value={status} onChange={setStatus} className={formSelect} options={statusOptions.map((item) => ({ value: item, label: bookingStatusLabel(item) }))} /></label>
             )}
             <label className={`text-xs text-gray-400 ${statusOptions.length > 1 ? '' : 'sm:col-span-2'}`}>Reason<input required minLength={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Add a reason for the audit record" className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
-            {status === 'cancelled' && privileged && <label className="text-xs text-gray-400">Refund override (NGN, optional)<input type="number" min="0" step="0.01" value={refundOverride} onChange={(event) => setRefundOverride(event.target.value)} placeholder="Leave empty to follow the policy" className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>}
+            {status === 'cancelled' && privileged && <label className="text-xs text-gray-400">Refund override (NGN, optional)<input {...decimalInput} maxLength={12} value={refundOverride} onChange={(event) => setRefundOverride(digitsOnly(event.target.value, 2))} placeholder="Leave empty to follow the policy" className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>}
           </div>
           <button
             type="submit"
@@ -222,9 +226,9 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
             {booking.amountPaid > 0 ? (
                     <p className="text-xs text-gray-400 sm:col-span-2">Balance to record: <span className="font-semibold text-white">{formatCurrency(Math.max(0, booking.totalAmount - booking.amountPaid) / 100)}</span></p>
                   ) : (
-                    <label className="text-xs text-gray-400">Amount<select value={offline.option} onChange={(event) => setOffline({ ...offline, option: event.target.value as typeof offline.option })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"><option value="full">Pay in full{offlineTotal ? ` (${formatCurrency(offlineTotal / 100)})` : ''}</option><option value="half">Pay half now{offlineTotal ? ` (${formatCurrency(Math.round(offlineTotal / 2) / 100)}, balance later)` : ''}</option></select></label>
+                    <label className="text-xs text-gray-400">Amount<Select ariaLabel="Amount" value={offline.option} onChange={(option) => setOffline({ ...offline, option })} className={formSelect} options={[{ value: 'full', label: 'Pay in full', hint: offlineTotal ? formatCurrency(offlineTotal / 100) : undefined }, { value: 'half', label: 'Pay half now', hint: offlineTotal ? `${formatCurrency(Math.round(offlineTotal / 2) / 100)}, balance later` : undefined }]} /></label>
                   )}
-            <label className="text-xs text-gray-400">Method<select value={offline.method} onChange={(event) => setOffline({ ...offline, method: event.target.value as typeof offline.method })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="pos">POS</option><option value="other">Other</option></select></label>
+            <label className="text-xs text-gray-400">Method<Select ariaLabel="Method" value={offline.method} onChange={(method) => setOffline({ ...offline, method })} className={formSelect} options={[{ value: 'bank_transfer', label: 'Bank transfer' }, { value: 'cash', label: 'Cash' }, { value: 'pos', label: 'POS' }, { value: 'other', label: 'Other' }]} /></label>
             <label className="text-xs text-gray-400">External reference (optional)<input maxLength={100} value={offline.externalReference} onChange={(event) => setOffline({ ...offline, externalReference: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <label className="text-xs text-gray-400">Note (optional)<input maxLength={500} value={offline.note} onChange={(event) => setOffline({ ...offline, note: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             <button type="submit" disabled={recordPayment.isPending} className="justify-self-start rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-black hover:bg-yellow-400 disabled:opacity-50 sm:col-span-2">{recordPayment.isPending ? 'Recording…' : 'Record payment'}</button>
@@ -238,9 +242,9 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
             <div className="border-t border-border pt-4">
               <div className="mb-3 flex items-center gap-2"><CircleDollarSign size={15} className="text-gold" /><h3 className="text-sm font-semibold text-white">Adjust quote</h3></div>
               <form onSubmit={(event) => { event.preventDefault(); adjust.mutate(); }} className="grid gap-3 sm:grid-cols-2">
-                <label className="text-xs text-gray-400">Adjustment<select value={price.type} onChange={(event) => setPrice({ ...price, type: event.target.value as typeof price.type })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"><option value="discount">Discount</option><option value="surcharge">Surcharge</option><option value="override">Override</option></select></label>
-                <label className="text-xs text-gray-400">Amount (NGN)<input required min="0" step="0.01" type="number" value={price.amount} onChange={(event) => setPrice({ ...price, amount: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
-                {price.type === 'surcharge' && <label className="text-xs text-gray-400">Surcharge kind<select value={price.kind} onChange={(event) => setPrice({ ...price, kind: event.target.value as typeof price.kind })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"><option value="other">Other</option><option value="toll">Toll</option><option value="fuel">Fuel</option><option value="penalty">Penalty</option></select></label>}
+                <label className="text-xs text-gray-400">Adjustment<Select ariaLabel="Adjustment" value={price.type} onChange={(type) => setPrice({ ...price, type })} className={formSelect} options={[{ value: 'discount', label: 'Discount' }, { value: 'surcharge', label: 'Surcharge' }, { value: 'override', label: 'Override' }]} /></label>
+                <label className="text-xs text-gray-400">Amount (NGN)<input required {...decimalInput} maxLength={12} value={price.amount} onChange={(event) => setPrice({ ...price, amount: digitsOnly(event.target.value, 2) })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
+                {price.type === 'surcharge' && <label className="text-xs text-gray-400">Surcharge kind<Select ariaLabel="Surcharge kind" value={price.kind} onChange={(kind) => setPrice({ ...price, kind })} className={formSelect} options={[{ value: 'other', label: 'Other' }, { value: 'toll', label: 'Toll' }, { value: 'fuel', label: 'Fuel' }, { value: 'penalty', label: 'Penalty' }]} /></label>}
                 <label className="text-xs text-gray-400 sm:col-span-2">Reason<input required minLength={3} maxLength={300} value={price.reason} onChange={(event) => setPrice({ ...price, reason: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
                 <button type="submit" disabled={adjust.isPending} className="justify-self-start rounded-lg border border-gold/30 px-4 py-2.5 text-sm font-semibold text-gold hover:bg-gold/10 disabled:opacity-50 sm:col-span-2">Apply adjustment</button>
               </form>
@@ -250,7 +254,7 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
           <div className="border-t border-border pt-4">
             <div className="mb-3 flex items-center gap-2"><ShieldAlert size={15} className="text-orange-300" /><h3 className="text-sm font-semibold text-white">Manual refund</h3></div>
             <form onSubmit={(event) => { event.preventDefault(); issueRefund.mutate(); }} className="grid gap-3 sm:grid-cols-2">
-              <label className="text-xs text-gray-400">Amount (NGN)<input required min="0.01" step="0.01" type="number" value={refund.amount} onChange={(event) => setRefund({ ...refund, amount: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
+              <label className="text-xs text-gray-400">Amount (NGN)<input required {...decimalInput} maxLength={12} value={refund.amount} onChange={(event) => setRefund({ ...refund, amount: digitsOnly(event.target.value, 2) })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
               <label className="text-xs text-gray-400">Reason<input required minLength={3} maxLength={500} value={refund.reason} onChange={(event) => setRefund({ ...refund, reason: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
               <button type="submit" disabled={issueRefund.isPending} className="justify-self-start rounded-lg border border-orange-300/30 px-4 py-2.5 text-sm font-semibold text-orange-200 hover:bg-orange-300/10 disabled:opacity-50 sm:col-span-2">{issueRefund.isPending ? 'Issuing…' : 'Issue refund'}</button>
             </form>

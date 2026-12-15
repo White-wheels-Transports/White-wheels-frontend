@@ -21,6 +21,8 @@ import {
 } from '@/lib/api/refunds';
 import { REFUND_STATUS_LABEL, REFUND_STATUS_STYLE, RefundActions, RefundStatusBadge } from '@/components/admin/RefundActions';
 import { badgeLabel } from '@/components/ui/Badge';
+import { DateRangePicker, rangeToIso, type DateRangeValue } from '@/components/ui/DatePicker';
+import { Select } from '@/components/ui/Select';
 import { CellMain, CellSub, Table, TableCard, TableMessage, TablePager, TableSkeleton, TBody, Td, Th, THead, Tr } from '@/components/ui/DataTable';
 
 const PROBLEM: Record<AttentionRefund['problem'], { title: string; help: string; icon: typeof AlertTriangle; tone: string }> = {
@@ -171,7 +173,7 @@ function AttentionList({ query }: { query: UseQueryResult<AttentionRefund[]> }) 
   const { data, isLoading, isError } = query;
   return (
     <div className="space-y-4">
-      {isLoading && <div className="h-40 animate-pulse rounded-2xl border border-border bg-surface" />}
+      {isLoading && [0, 1].map((i) => <RefundCardSkeleton key={i} />)}
       {isError && <p className="rounded-2xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-200">Could not load refunds. Try again shortly.</p>}
       {data && data.length === 0 && (
         <div className="flex flex-col items-center rounded-2xl border border-border bg-surface px-6 py-14 text-center">
@@ -185,14 +187,49 @@ function AttentionList({ query }: { query: UseQueryResult<AttentionRefund[]> }) 
   );
 }
 
+const bar = 'animate-pulse rounded bg-surface-raised';
+
+/** A refund card while loading: amount and status, the facts strip, the original payment, the actions. */
+function RefundCardSkeleton() {
+  const fact = (key: number) => (
+    <div key={key} className="space-y-2">
+      <div className={`h-2.5 w-24 ${bar}`} />
+      <div className={`h-3.5 w-32 ${bar}`} />
+    </div>
+  );
+  return (
+    <article role="status" aria-label="Loading refunds" className="rounded-2xl border border-border bg-surface p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-2">
+            <div className={`h-5 w-28 ${bar}`} />
+            <div className="h-5 w-16 animate-pulse rounded-full bg-surface-raised" />
+          </div>
+          <div className={`h-3.5 w-28 ${bar}`} />
+          <div className={`h-3 w-96 max-w-full ${bar}`} />
+        </div>
+        <div className={`h-4 w-36 ${bar}`} />
+      </div>
+      <div className="mt-5 grid grid-cols-2 gap-4 rounded-xl border border-border p-4 lg:grid-cols-4">{[0, 1, 2, 3].map(fact)}</div>
+      <div className="mt-3 rounded-xl border border-border p-4">
+        <div className={`h-3 w-36 ${bar}`} />
+        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3">{[0, 1, 2, 3, 4, 5].map(fact)}</div>
+      </div>
+      <div className="mt-4 flex gap-2">
+        <div className="h-8 w-36 animate-pulse rounded-lg bg-surface-raised" />
+        <div className="h-8 w-28 animate-pulse rounded-lg bg-surface-raised" />
+      </div>
+    </article>
+  );
+}
+
 const STATUSES: RefundStatus[] = ['processed', 'pending', 'pending_manual', 'failed'];
 const fieldClass = 'rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-white placeholder:text-gray-600';
 
 function History() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<RefundStatus | ''>('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [range, setRange] = useState<DateRangeValue>({ from: '', to: '' });
   const [page, setPage] = useState(1);
   const q: RefundHistoryQuery = {
     page,
@@ -200,8 +237,7 @@ function History() {
     status,
     search: search.trim(),
     // Whole days in the admin's local time.
-    from: from ? new Date(`${from}T00:00:00`).toISOString() : '',
-    to: to ? new Date(`${to}T23:59:59.999`).toISOString() : '',
+    ...rangeToIso(range),
   };
   const list = useQuery({ queryKey: refundKeys.history(q), queryFn: () => listRefunds(q), placeholderData: keepPreviousData });
   const reset = <T,>(set: (v: T) => void) => (v: T) => {
@@ -244,18 +280,14 @@ function History() {
             className={cn(fieldClass, 'w-full pl-9')}
           />
         </label>
-        <select value={status} onChange={(e) => reset(setStatus)(e.target.value as RefundStatus | '')} className={cn(fieldClass, 'col-span-2 lg:w-44')} aria-label="Status">
-          <option value="">Any status</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{REFUND_STATUS_LABEL[s]}</option>)}
-        </select>
-        <label className="relative">
-          <span className="pointer-events-none absolute left-3 top-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500">From</span>
-          <input type="date" value={from} max={to || undefined} onChange={(e) => reset(setFrom)(e.target.value)} className={cn(fieldClass, 'w-full pb-1.5 pt-4 lg:w-40')} aria-label="Requested from" />
-        </label>
-        <label className="relative">
-          <span className="pointer-events-none absolute left-3 top-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500">To</span>
-          <input type="date" value={to} min={from || undefined} onChange={(e) => reset(setTo)(e.target.value)} className={cn(fieldClass, 'w-full pb-1.5 pt-4 lg:w-40')} aria-label="Requested to" />
-        </label>
+        <Select
+          ariaLabel="Status"
+          value={status}
+          onChange={reset(setStatus)}
+          className="lg:w-44"
+          options={[{ value: '' as const, label: 'Any status' }, ...STATUSES.map((s) => ({ value: s, label: REFUND_STATUS_LABEL[s] }))]}
+        />
+        <DateRangePicker value={range} onChange={reset(setRange)} noFuture ariaLabel="Requested between" className="lg:w-60" />
       </div>
 
       {list.isError ? (

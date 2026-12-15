@@ -1,5 +1,6 @@
 'use client';
 
+import { RowsSkeleton } from '@/components/ui/Skeleton';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -39,7 +40,8 @@ function MetricCard({
   icon: Icon,
 }: {
   label: string;
-  value: string;
+  /** null while loading. */
+  value: string | null;
   detail: string;
   icon: typeof Banknote;
 }) {
@@ -51,7 +53,11 @@ function MetricCard({
           <Icon size={18} />
         </span>
       </div>
-      <p className="mt-3 break-words text-xl font-black text-white sm:text-2xl">{value}</p>
+      {value === null ? (
+        <div className="mt-3 flex h-7 items-center sm:h-8"><div className="h-6 w-28 animate-pulse rounded-md bg-surface-raised" /></div>
+      ) : (
+        <p className="mt-3 break-words text-xl font-black text-white sm:text-2xl">{value}</p>
+      )}
       <p className="mt-1 min-h-8 text-xs leading-4 text-gray-500">{detail}</p>
     </article>
   );
@@ -108,25 +114,25 @@ export default function AdminOverviewPage() {
       <section aria-label="Business metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label="Net revenue · 30 days"
-          value={summary ? formatCurrency(summary.revenue.netRevenueKobo / 100) : metrics.isPending ? '—' : 'Unavailable'}
+          value={summary ? formatCurrency(summary.revenue.netRevenueKobo / 100) : metrics.isPending ? null : 'Unavailable'}
           detail={summary ? `${formatCurrency(summary.revenue.collectedKobo / 100)} collected · ${formatCurrency(summary.revenue.refundedKobo / 100)} refunded` : 'Verified payments less processed refunds'}
           icon={Banknote}
         />
         <MetricCard
           label="Requests created"
-          value={summary ? String(summary.bookings.created) : metrics.isPending ? '—' : 'Unavailable'}
+          value={summary ? String(summary.bookings.created) : metrics.isPending ? null : 'Unavailable'}
           detail={summary ? `${summary.bookings.conversionRatePercent}% conversion · ${summary.bookings.cancellationRatePercent}% cancelled` : 'Rolling 30-day window'}
           icon={ClipboardList}
         />
         <MetricCard
           label="Outstanding balances"
-          value={summary ? formatCurrency(summary.revenue.outstandingBalanceKobo / 100) : metrics.isPending ? '—' : 'Unavailable'}
+          value={summary ? formatCurrency(summary.revenue.outstandingBalanceKobo / 100) : metrics.isPending ? null : 'Unavailable'}
           detail={summary ? `${summary.revenue.partPaidBookings} part-paid bookings` : 'Current balance due'}
           icon={CircleDollarSign}
         />
         <MetricCard
           label="Upcoming trips"
-          value={snapshot ? String(snapshot.upcomingNext7Days.count) : operations.isPending ? '—' : 'Unavailable'}
+          value={snapshot ? String(snapshot.upcomingNext7Days.count) : operations.isPending ? null : 'Unavailable'}
           detail="Confirmed or part-paid in the next 7 days"
           icon={CalendarClock}
         />
@@ -159,7 +165,7 @@ export default function AdminOverviewPage() {
             </Link>
           </div>
           {operations.isPending ? (
-            <div className="mt-5 h-40 animate-pulse rounded-xl bg-surface-raised" />
+            <RowsSkeleton rows={4} className="mt-3" />
           ) : snapshot?.balancesDueSoon.length ? (
             <ul className="mt-3 divide-y divide-border">
               {snapshot.balancesDueSoon.slice(0, 5).map((booking) => (
@@ -190,7 +196,7 @@ export default function AdminOverviewPage() {
             <CalendarClock size={18} className="text-gold" />
           </div>
           {operations.isPending ? (
-            <div className="mt-5 h-40 animate-pulse rounded-xl bg-surface-raised" />
+            <RowsSkeleton rows={4} trailing="pill" className="mt-3" />
           ) : snapshot?.upcomingNext7Days.items.length ? (
             <ul className="mt-3 divide-y divide-border">
               {snapshot.upcomingNext7Days.items.slice(0, 6).map((booking) => (

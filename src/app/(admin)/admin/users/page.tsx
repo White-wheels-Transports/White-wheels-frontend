@@ -11,6 +11,7 @@ import { PasswordStrength } from '@/components/auth/PasswordStrength';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/password';
 import { Modal } from '@/components/ui/Modal';
 import { Table, TableCard, TableMessage, TablePager, TableSkeleton, TBody, Td, Th, THead, Tr } from '@/components/ui/DataTable';
+import { Select } from '@/components/ui/Select';
 import { useAuthStore } from '@/store/auth';
 import type { User, UserRole, UserStatus } from '@/types/user';
 import toast from 'react-hot-toast';
@@ -135,35 +136,39 @@ export default function AdminUsersPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <select
+          <Select
+            ariaLabel="Role"
             value={roleFilter}
-            onChange={(e) => {
-              setRoleFilter(e.target.value);
+            onChange={(v) => {
+              setRoleFilter(v);
               setPage(1);
             }}
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-gold"
-          >
-            <option value="">All roles</option>
-            <option value="user">User</option>
-            <option value="driver">Driver</option>
-            <option value="staff">Staff</option>
-            <option value="sub_admin">Sub Admin</option>
-            <option value="admin">Admin</option>
-          </select>
+            className="h-10 w-40 rounded-lg"
+            options={[
+              { value: '', label: 'All roles' },
+              { value: 'user', label: 'User' },
+              { value: 'driver', label: 'Driver' },
+              { value: 'staff', label: 'Staff' },
+              { value: 'sub_admin', label: 'Sub Admin' },
+              { value: 'admin', label: 'Admin' },
+            ]}
+          />
 
-          <select
+          <Select
+            ariaLabel="Status"
             value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
+            onChange={(v) => {
+              setStatusFilter(v);
               setPage(1);
             }}
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-gold"
-          >
-            <option value="">All statuses</option>
-            <option value="active">Active</option>
-            <option value="suspended">Suspended</option>
-            <option value="deactivated">Deactivated</option>
-          </select>
+            className="h-10 w-40 rounded-lg"
+            options={[
+              { value: '', label: 'All statuses' },
+              { value: 'active', label: 'Active' },
+              { value: 'suspended', label: 'Suspended' },
+              { value: 'deactivated', label: 'Deactivated' },
+            ]}
+          />
         </div>
       </div>
 
@@ -250,17 +255,19 @@ export default function AdminUsersPage() {
         }
       >
         <div className="space-y-4">
-          <select
+          <Select<UserRole>
+            ariaLabel="Role"
             value={newRole}
-            onChange={(e) => setNewRole(e.target.value as UserRole)}
-            className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-gold"
-          >
-            <option value="user">User (Passenger / Client)</option>
-            <option value="driver">Driver (Fleet operator / Courier rider)</option>
-            <option value="staff">Staff (Back-office operator)</option>
-            <option value="sub_admin">Sub Admin (Support / Fleet dispatcher)</option>
-            <option value="admin">Admin (Full administrative privileges)</option>
-          </select>
+            onChange={setNewRole}
+            className="rounded-lg"
+            options={[
+              { value: 'user', label: 'User', hint: 'Passenger / client' },
+              { value: 'driver', label: 'Driver', hint: 'Fleet operator / courier rider' },
+              { value: 'staff', label: 'Staff', hint: 'Back-office operator' },
+              { value: 'sub_admin', label: 'Sub Admin', hint: 'Support / fleet dispatcher' },
+              { value: 'admin', label: 'Admin', hint: 'Full administrative privileges' },
+            ]}
+          />
         </div>
       </Modal>
 
@@ -318,18 +325,16 @@ export default function AdminUsersPage() {
           />
           <label className="flex flex-col gap-1.5 text-sm font-medium text-white/80">
             Initial role
-            <select
+            <Select<Extract<UserRole, 'admin' | 'sub_admin' | 'staff'>>
               value={newStaff.role}
-              onChange={(event) => setNewStaff({
-                ...newStaff,
-                role: event.target.value as Extract<UserRole, 'admin' | 'sub_admin' | 'staff'>,
-              })}
-              className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-gold"
-            >
-              <option value="staff">Staff — operational access</option>
-              <option value="sub_admin">Sub-admin — support and fleet access</option>
-              <option value="admin">Admin — full access</option>
-            </select>
+              onChange={(role) => setNewStaff({ ...newStaff, role })}
+              className="rounded-lg font-normal"
+              options={[
+                { value: 'staff', label: 'Staff', hint: 'Operational access' },
+                { value: 'sub_admin', label: 'Sub-admin', hint: 'Support and fleet access' },
+                { value: 'admin', label: 'Admin', hint: 'Full access' },
+              ]}
+            />
           </label>
           <div className="flex justify-end gap-3 border-t border-border pt-4">
             <Button type="button" variant="ghost" onClick={() => setIsCreateModalOpen(false)}>
@@ -360,15 +365,17 @@ export default function AdminUsersPage() {
         }
       >
         <div className="space-y-4">
-          <select
+          <Select<UserStatus>
+            ariaLabel="Account status"
             value={newStatus}
-            onChange={(e) => setNewStatus(e.target.value as UserStatus)}
-            className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-gold"
-          >
-            <option value="active">Active (Full access)</option>
-            <option value="suspended">Suspended (Temporarily blocked)</option>
-            <option value="deactivated">Deactivated (Permanently closed)</option>
-          </select>
+            onChange={setNewStatus}
+            className="rounded-lg"
+            options={[
+              { value: 'active', label: 'Active', hint: 'Full access' },
+              { value: 'suspended', label: 'Suspended', hint: 'Temporarily blocked' },
+              { value: 'deactivated', label: 'Deactivated', hint: 'Permanently closed' },
+            ]}
+          />
         </div>
       </Modal>
     </div>

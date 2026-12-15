@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ImageIcon, X } from 'lucide-react';
 import { chatKeys, getSharedMedia } from '@/lib/api/chat';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { Lightbox } from './ImageGrid';
 
 /** Images shared in one chat (slides over the thread on any screen size). */
@@ -28,7 +29,11 @@ export function MediaPanel({ conversationId, onClose }: { conversationId: string
         </button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {media.isLoading && <p className="py-8 text-center text-sm text-gray-500">Loading…</p>}
+        {media.isLoading && (
+          <div role="status" aria-label="Loading photos" className="grid grid-cols-3 gap-1.5">
+            {Array.from({ length: 9 }, (_, i) => <Skeleton key={i} className="aspect-square rounded-lg" />)}
+          </div>
+        )}
         {media.isSuccess && items.length === 0 && (
           <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-gray-500">
             <ImageIcon size={28} className="text-gold" />

@@ -4,6 +4,7 @@ import { useId } from 'react';
 import type { MetricsSummary } from '@/lib/api/operations';
 import { formatCurrency } from '@/lib/utils';
 import { bookingStatusLabel, titleCase } from '@/lib/status';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 type TrendRow = MetricsSummary['trends'][number];
 type RouteRow = MetricsSummary['breakdowns']['topRoutes'][number];
@@ -95,7 +96,19 @@ export function RevenueTrendChart({
         </div>
       </div>
       {loading ? (
-        <div className="mt-5 h-56 animate-pulse rounded-xl bg-surface-raised" />
+        <div role="status" aria-label="Loading revenue" className="mt-4 pb-2">
+          <div className="relative h-56">
+            {[0, 1, 2, 3, 4].map((line) => (
+              <div key={line} className="absolute inset-x-0 flex items-center gap-2" style={{ top: `${line * 25}%` }}>
+                <Skeleton variant="text" className="h-2.5 w-8 shrink-0" />
+                <div className="h-px flex-1 bg-border/60" />
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 flex justify-between pl-10">
+            {[0, 1, 2].map((tick) => <Skeleton key={tick} variant="text" className="h-2.5 w-12" />)}
+          </div>
+        </div>
       ) : rows.length ? (
         <div className="mt-4 pb-2">
           <svg
@@ -175,7 +188,18 @@ export function BookingStatusChart({
         <p className="mt-1 text-xs text-gray-500">How requests are progressing</p>
       </div>
       {loading ? (
-        <div className="mt-5 h-48 animate-pulse rounded-xl bg-surface-raised" />
+        <div role="status" aria-label="Loading booking status" className="mt-5 grid items-center gap-4 sm:grid-cols-[150px_minmax(0,1fr)]">
+          <div className="mx-auto h-36 w-36 animate-pulse rounded-full border-[16px] border-surface-raised" />
+          <ul className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+            {[0, 1, 2, 3, 4, 5].map((item) => (
+              <li key={item} className="flex items-center gap-2">
+                <Skeleton variant="circular" className="h-2 w-2 shrink-0" />
+                <Skeleton variant="text" className="h-3 flex-1" />
+                <Skeleton variant="text" className="h-3 w-4" />
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : total > 0 ? (
         <div className="mt-5 grid items-center gap-4 sm:grid-cols-[150px_minmax(0,1fr)]">
           <svg viewBox="0 0 160 160" role="img" aria-label={`${total} bookings by status`} className="mx-auto h-36 w-36">
@@ -241,7 +265,17 @@ export function PopularRoutesChart({
         <p className="mt-1 text-xs text-gray-500">Bookings that reached checkout · last 30 days</p>
       </div>
       {loading ? (
-        <div className="mt-5 h-48 animate-pulse rounded-xl bg-surface-raised" />
+        <ol role="status" aria-label="Loading routes" className="mt-5 space-y-4">
+          {['w-2/3', 'w-1/2', 'w-3/5', 'w-2/5'].map((width, item) => (
+            <li key={item}>
+              <div className="mb-1.5 flex items-center justify-between gap-3">
+                <Skeleton variant="text" className={`h-3.5 ${width}`} />
+                <Skeleton variant="text" className="h-3 w-5" />
+              </div>
+              <div className="h-2 rounded-full bg-surface-raised" />
+            </li>
+          ))}
+        </ol>
       ) : items.length ? (
         <ol className="mt-5 space-y-4">
           {items.map((route, index) => {

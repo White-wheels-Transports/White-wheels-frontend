@@ -194,4 +194,10 @@ export const JOB_LABEL: Record<string, string> = {
   'receipt.email': 'Email receipt',
   'invoice.sync': 'Update invoice',
   'balance.reminder': 'Balance reminder email',
+  'refund.processed': 'Refund sent email',
+  'assignment.notify': 'Driver details to customer',
+  'assignments.release': 'Free drivers and vehicles',
+  'chat.handover': 'Hand paid customer to staff chat',
+  'chat.queue-alert': 'Customer waiting alert',
+  'notification.deliver': 'Notification bell update',
 };

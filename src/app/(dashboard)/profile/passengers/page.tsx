@@ -91,11 +91,28 @@ export default function SavedPassengersPage() {
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-400/10 text-blue-300"><UsersRound size={18} /></span>
             <div>
               <h2 className="font-bold text-white">Your passenger list</h2>
-              <p className="mt-0.5 text-xs text-gray-500">{passengers.data?.length ?? 0} saved</p>
+              {passengers.data ? (
+                <p className="mt-0.5 text-xs text-gray-500">{passengers.data.length} saved</p>
+              ) : (
+                <div className="mt-1.5 h-2.5 w-14 animate-pulse rounded bg-surface-raised/70" />
+              )}
             </div>
           </div>
           {passengers.isPending ? (
-            <div className="mt-4 space-y-3">{[1, 2].map((item) => <div key={item} className="h-20 animate-pulse rounded-xl bg-surface-raised" />)}</div>
+            <ul aria-label="Loading passengers" role="status" className="mt-4 divide-y divide-border">
+              {[0, 1, 2].map((i) => (
+                <li key={i} className="flex items-center justify-between gap-3 py-4">
+                  <div className="space-y-2">
+                    <div className={`h-3.5 animate-pulse rounded bg-surface-raised ${i % 2 ? 'w-32' : 'w-40'}`} />
+                    <div className="h-2.5 w-48 animate-pulse rounded bg-surface-raised/70" />
+                  </div>
+                  <div className="flex gap-1">
+                    <div className="h-8 w-8 animate-pulse rounded-lg bg-surface-raised" />
+                    <div className="h-8 w-8 animate-pulse rounded-lg bg-surface-raised" />
+                  </div>
+                </li>
+              ))}
+            </ul>
           ) : passengers.isError ? (
             <p role="alert" className="mt-4 text-sm text-red-200">Couldn&apos;t load passengers: {extractApiError(passengers.error)}</p>
           ) : !passengers.data.length ? (

@@ -1,5 +1,6 @@
 'use client';
 
+import { NotificationBell } from '@/components/layout/NotificationBell';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { CarFront, ChevronLeft, ChevronRight, Menu } from 'lucide-react';
@@ -92,7 +93,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <CarFront size={19} className="text-gold" aria-hidden="true" />
             White <span className="text-gold">Wheels</span>
           </div>
-          <ThemeToggle className="h-9 w-9" />
+          <div className="flex items-center gap-2">
+            <NotificationBell />
+            <ThemeToggle className="h-9 w-9" />
+          </div>
         </div>
 
         <header className="hidden h-[72px] items-center justify-between border-b border-border/80 bg-surface/40 px-8 backdrop-blur lg:flex">
@@ -112,6 +116,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <p className="mt-1 text-sm font-semibold text-white">{currentPageTitle(pathname)}</p>
             </div>
           </div>
+          <NotificationBell />
         </header>
 
         {/* Bottom room so the floating chat button never covers page actions on phones. */}

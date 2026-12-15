@@ -169,3 +169,22 @@ export function isFleetValid(types: VehicleTypeSummary[], value: FleetSelection,
   const totals = fleetTotals(lines);
   return totals.vehicles > 0 && totals.seats >= groupSize && overLimit(lines).length === 0;
 }
+
+/** Loading placeholder with the picker's own rows: photo, name and seats, quantity stepper. */
+export function FleetPickerSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <ul role="status" aria-label="Loading vehicles" className="space-y-2.5">
+      {Array.from({ length: rows }).map((_, i) => (
+        <li key={i} className="flex items-center gap-3 rounded-2xl border-2 border-border bg-surface p-3.5 sm:gap-4 sm:p-4">
+          <div className="hidden h-16 w-24 shrink-0 animate-pulse rounded-xl bg-surface-raised sm:block" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className={cn('h-4 animate-pulse rounded bg-surface-raised', i % 2 ? 'w-44' : 'w-36')} />
+            <div className="h-2.5 w-24 animate-pulse rounded bg-surface-raised/70" />
+            <div className="h-2.5 w-40 max-w-full animate-pulse rounded bg-surface-raised/70" />
+          </div>
+          <div className="h-10 w-[114px] shrink-0 animate-pulse rounded-xl border border-border bg-surface-raised" />
+        </li>
+      ))}
+    </ul>
+  );
+}

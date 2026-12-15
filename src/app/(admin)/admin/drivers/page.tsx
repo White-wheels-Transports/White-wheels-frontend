@@ -17,6 +17,7 @@ import {
   type FleetVehicle,
 } from '@/lib/api/fleet';
 import { listAdminVehicleTypes } from '@/lib/api/vehicle-types';
+import { Select } from '@/components/ui/Select';
 
 type Tab = 'drivers' | 'vehicles';
 const input =
@@ -145,7 +146,7 @@ function Drivers() {
     <div className="space-y-3">
       <Toolbar search={search} setSearch={setSearch} inactive={inactive} setInactive={setInactive} placeholder="Search name or phone" onAdd={() => setEditing('new')} addLabel="Add driver" />
       {drivers.isLoading ? (
-        <div className="h-40 animate-pulse rounded-2xl bg-surface" />
+        <RosterSkeleton label="Loading drivers" />
       ) : !drivers.data?.length ? (
         <Empty icon={UserRound} text={search ? 'No driver matches that search.' : 'No drivers yet. Add your first driver to start assigning trips.'} />
       ) : (
@@ -253,7 +254,7 @@ function Vehicles() {
     <div className="space-y-3">
       <Toolbar search={search} setSearch={setSearch} inactive={inactive} setInactive={setInactive} placeholder="Search plate, model or colour" onAdd={() => setEditing('new')} addLabel="Add vehicle" />
       {vehicles.isLoading ? (
-        <div className="h-40 animate-pulse rounded-2xl bg-surface" />
+        <RosterSkeleton label="Loading vehicles" />
       ) : !vehicles.data?.length ? (
         <Empty icon={Car} text={search ? 'No vehicle matches that search.' : 'No vehicles yet. Add the vehicles you own or hire, by plate number.'} />
       ) : (
@@ -328,14 +329,15 @@ function VehicleForm({ vehicle, onClose }: { vehicle: FleetVehicle | null; onClo
           </p>
         ) : (
           <Field label="Vehicle type" hint="Which of your bookable vehicle types this is.">
-            <select required value={form.vehicleType} onChange={(e) => setForm({ ...form, vehicleType: e.target.value })} className={input}>
-              <option value="">Choose a type…</option>
-              {types.data?.map((t) => (
-                <option key={t.id} value={t.slug}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              required
+              ariaLabel="Vehicle type"
+              placeholder="Choose a type…"
+              value={form.vehicleType}
+              onChange={(vehicleType) => setForm({ ...form, vehicleType })}
+              className="h-10 rounded-lg bg-surface-raised"
+              options={(types.data ?? []).map((t) => ({ value: t.slug, label: t.name }))}
+            />
           </Field>
         )}
         <Field label="Plate number">
@@ -352,5 +354,24 @@ function VehicleForm({ vehicle, onClose }: { vehicle: FleetVehicle | null; onClo
         <SaveButton pending={save.isPending} label={vehicle ? 'Save changes' : 'Add vehicle'} />
       </form>
     </Modal>
+  );
+}
+
+/** Loading rows shaped like a driver or vehicle row: round icon, two lines, edit and status buttons. */
+function RosterSkeleton({ label }: { label: string }) {
+  return (
+    <ul role="status" aria-label={label} className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+      {[0, 1, 2, 3].map((i) => (
+        <li key={i} className="flex items-center gap-3 px-4 py-3">
+          <span className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-surface-raised" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className={`h-3.5 animate-pulse rounded bg-surface-raised ${i % 2 ? 'w-36' : 'w-28'}`} />
+            <div className="h-2.5 w-44 max-w-full animate-pulse rounded bg-surface-raised/70" />
+          </div>
+          <span className="h-8 w-8 animate-pulse rounded-lg bg-surface-raised/70" />
+          <span className="h-7 w-24 animate-pulse rounded-lg bg-surface-raised" />
+        </li>
+      ))}
+    </ul>
   );
 }

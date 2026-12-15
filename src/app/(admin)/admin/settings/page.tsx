@@ -100,7 +100,22 @@ export default function SettingsPage() {
           </div>
 
           {settings.isPending ? (
-            <div className="mt-5 h-80 animate-pulse rounded-xl bg-surface-raised" />
+            <div role="status" aria-label="Loading settings" className="mt-5 space-y-5">
+              {[3, 6].map((fields) => (
+                <div key={fields} className="rounded-2xl border border-border p-5">
+                  <div className="h-4 w-48 animate-pulse rounded bg-surface-raised" />
+                  <div className="mt-2.5 h-3 w-80 max-w-full animate-pulse rounded bg-surface-raised/70" />
+                  <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {Array.from({ length: fields }).map((_, i) => (
+                      <div key={i} className="space-y-2">
+                        <div className="h-3 w-32 animate-pulse rounded bg-surface-raised" />
+                        <div className="h-11 animate-pulse rounded-lg bg-surface-raised/60" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : settings.isError ? (
             <div role="alert" className="mt-5 rounded-xl border border-red-400/20 p-5 text-sm text-red-200">
               Settings couldn&apos;t be loaded: {extractApiError(settings.error)}

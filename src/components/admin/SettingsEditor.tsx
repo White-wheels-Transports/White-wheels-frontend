@@ -5,6 +5,9 @@ import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import type { StateOption } from '@/lib/api/pricing';
 import type { SettingKey } from '@/lib/api/operations';
 import { Table, TableCard, TBody, Th, THead } from '@/components/ui/DataTable';
+import { DatePicker } from '@/components/ui/DatePicker';
+import { Select } from '@/components/ui/Select';
+import { decimalInput, digitsOnly, signedNumberInput, wholeNumberInput } from '@/lib/number-input';
 
 type SettingsValue = Record<string, unknown>;
 
@@ -20,7 +23,6 @@ interface SettingsEditorProps {
 
 const controlClass =
   'h-11 w-full rounded-lg border border-border bg-surface-dark px-3 text-sm text-white outline-none transition-colors focus:border-gold focus:ring-2 focus:ring-gold/20';
-const selectClass = controlClass;
 const providerOptions = [
   { value: 'paystack', label: 'Paystack' },
   { value: 'monnify', label: 'Monnify' },
@@ -158,22 +160,24 @@ function NumberField({
   const id = useId();
   const [text, setText] = useState(String(value));
   useEffect(() => setText(String(value)), [value]);
+  const decimals = (String(step).split('.')[1] ?? '').length;
+  const signed = (min ?? 0) < 0;
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-gray-200">{label}</label>
       <div className="relative">
         <input
           id={id}
-          type="number"
+          {...(signed ? signedNumberInput : decimals ? decimalInput : wholeNumberInput)}
+          maxLength={12}
           value={text}
-          min={min}
-          max={max}
-          step={step}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => setText(digitsOnly(event.target.value, decimals, signed))}
           onBlur={() => {
             const parsed = Number(text);
-            if (text.trim() && Number.isFinite(parsed)) onChange(parsed);
-            else setText(String(value));
+            if (!text.trim() || !Number.isFinite(parsed)) return setText(String(value));
+            const clamped = Math.min(max ?? Infinity, Math.max(min ?? 0, parsed));
+            setText(String(clamped));
+            onChange(clamped);
           }}
           className={`${controlClass} ${unit ? 'pr-16' : ''}`}
         />
@@ -205,11 +209,10 @@ function MoneyField({
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500">₦</span>
         <input
           id={id}
-          type="number"
-          min={0}
-          step="0.01"
+          {...decimalInput}
+          maxLength={12}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => setText(digitsOnly(event.target.value, 2))}
           onBlur={() => {
             const parsed = Number(text);
             if (text.trim() && Number.isFinite(parsed) && parsed >= 0) onChange(Math.round(parsed * 100));
@@ -264,13 +267,10 @@ function SelectField({
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
 }) {
-  const id = useId();
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-gray-200">{label}</label>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={selectClass}>
-        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
+      <p className="mb-1.5 block text-sm font-medium text-gray-200">{label}</p>
+      <Select ariaLabel={label} value={value} onChange={onChange} options={options} className="rounded-lg bg-surface-dark" />
     </div>
   );
 }
@@ -332,7 +332,14 @@ function StateMultiSelect({
           <button type="button" onClick={onRetry} className="ml-2 text-gold underline">Try again</button>
         </div>
       ) : loading ? (
-        <div className="mt-3 h-24 animate-pulse rounded-lg bg-surface-raised" />
+        <div aria-hidden="true" className="mt-3 grid grid-cols-1 gap-1 rounded-lg border border-border p-2 sm:grid-cols-2">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-2.5 px-2 py-2">
+              <div className="h-4 w-4 animate-pulse rounded bg-surface-raised" />
+              <div className={`h-3 animate-pulse rounded bg-surface-raised ${i % 3 ? 'w-20' : 'w-28'}`} />
+            </div>
+          ))}
+        </div>
       ) : (
         <div className="mt-3 grid max-h-52 grid-cols-1 gap-1 overflow-y-auto rounded-lg border border-border p-2 sm:grid-cols-2">
           {filtered.map((state) => {
@@ -582,7 +589,6 @@ function DateListEditor({
   values: string[];
   onChange: (values: string[]) => void;
 }) {
-  const id = useId();
   const [date, setDate] = useState('');
   const max = 200;
   return (
@@ -590,8 +596,7 @@ function DateListEditor({
       <h4 className="text-sm font-semibold text-white">{title}</h4>
       <p className="mt-1 text-xs text-gray-400">{description}</p>
       <div className="mt-3 flex gap-2">
-        <label htmlFor={id} className="sr-only">{title}</label>
-        <input id={id} type="date" value={date} onChange={(event) => setDate(event.target.value)} className={controlClass} />
+        <DatePicker value={date} onChange={setDate} ariaLabel={title} className="h-11 flex-1 rounded-lg bg-surface-dark" />
         <button type="button" disabled={!date || values.includes(date) || values.length >= max} onClick={() => { onChange([...values, date].sort()); setDate(''); }} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-gold px-3 text-sm font-semibold text-black disabled:opacity-50"><Plus size={15} /> Add</button>
       </div>
       <div className="mt-3 flex max-h-32 flex-wrap gap-2 overflow-y-auto">

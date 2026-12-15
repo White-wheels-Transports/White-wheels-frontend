@@ -19,6 +19,8 @@ import {
 import { listAdminCourierRequests, setCourierPrice, type AdminCourierRequest } from '@/lib/api/courier';
 import { extractApiError } from '@/lib/api/client';
 import { formatCurrency } from '@/lib/utils';
+import { decimalInput, digitsOnly } from '@/lib/number-input';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 /**
  * Staff price the request; the customer pays in their app. Staff never take
@@ -63,14 +65,12 @@ function CourierPricing({ request }: { request: AdminCourierRequest }) {
           <label className="sr-only" htmlFor={`price-${request.id}`}>Price in naira</label>
           <input
             id={`price-${request.id}`}
-            type="number"
-            min="1"
-            step="0.01"
+            {...decimalInput}
+            maxLength={12}
             required
-            inputMode="decimal"
             placeholder="Price (₦)"
             value={amount}
-            onChange={(event) => setAmount(event.target.value)}
+            onChange={(event) => setAmount(digitsOnly(event.target.value, 2))}
             className="min-w-0 flex-1 rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"
           />
           <button type="submit" disabled={save.isPending} className="shrink-0 rounded-lg bg-gold px-3 py-2 text-xs font-bold text-black disabled:opacity-50">
@@ -123,16 +123,18 @@ export default function AdminCourierRequestsPage() {
         <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-6">
           <div>
             <h2 className="font-bold text-white">All courier requests</h2>
-            <p className="mt-1 text-xs text-gray-500">
-              Showing {data?.items.length ?? 0} of {data?.total ?? 0}
-            </p>
+            {data ? (
+              <p className="mt-1 text-xs text-gray-500">
+                Showing {data.items.length} of {data.total}
+              </p>
+            ) : (
+              <Skeleton variant="text" className="mt-1.5 h-3 w-24" />
+            )}
           </div>
         </div>
 
         {requests.isPending ? (
-          <div className="space-y-3 p-5 sm:p-6" aria-label="Loading courier requests">
-            {[0, 1, 2].map((item) => <div key={item} className="h-52 animate-pulse rounded-xl bg-surface-raised" />)}
-          </div>
+          <RequestsSkeleton />
         ) : requests.isError ? (
           <div className="px-6 py-14 text-center">
             <p className="font-semibold text-white">Courier requests couldn&apos;t be loaded</p>
@@ -261,5 +263,55 @@ export default function AdminCourierRequestsPage() {
         )}
       </section>
     </div>
+  );
+}
+
+const bar = 'animate-pulse rounded bg-surface-raised';
+const box = 'rounded-xl border border-border bg-surface-raised/40 p-3';
+
+/** Loading rows laid out like a courier request: addresses and parcel, then price and customer. */
+function RequestsSkeleton() {
+  return (
+    <ul role="status" aria-label="Loading courier requests" className="divide-y divide-border">
+      {[0, 1].map((i) => (
+        <li key={i} className="p-5 sm:p-6">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <div className={`h-4 w-36 ${bar}`} />
+                <div className="h-6 w-20 animate-pulse rounded-full bg-surface-raised" />
+                <div className="h-6 w-24 animate-pulse rounded-full bg-surface-raised" />
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {[0, 1].map((j) => (
+                  <div key={j} className={`${box} space-y-2`}>
+                    <div className={`h-2.5 w-14 ${bar}`} />
+                    <div className={`h-3.5 w-4/5 ${bar}`} />
+                  </div>
+                ))}
+              </div>
+              <div className={`mt-3 ${box} space-y-2`}>
+                <div className={`h-2.5 w-28 ${bar}`} />
+                <div className={`h-3.5 w-2/3 ${bar}`} />
+              </div>
+            </div>
+            <div className="space-y-3">
+              <div className="space-y-3 rounded-xl border border-gold/20 bg-gold/5 p-4">
+                <div className={`h-2.5 w-28 ${bar}`} />
+                <div className="flex gap-2">
+                  <div className="h-9 flex-1 animate-pulse rounded-lg bg-surface-raised" />
+                  <div className="h-9 w-20 animate-pulse rounded-lg bg-surface-raised" />
+                </div>
+              </div>
+              <div className="space-y-2 rounded-xl border border-border bg-surface-raised/40 p-4">
+                <div className={`h-2.5 w-24 ${bar}`} />
+                <div className={`h-3.5 w-32 ${bar}`} />
+                <div className={`h-2.5 w-40 ${bar}`} />
+              </div>
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

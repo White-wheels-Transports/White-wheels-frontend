@@ -1,5 +1,6 @@
 'use client';
 
+import { NotificationBell } from '@/components/layout/NotificationBell';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -269,6 +270,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               <p className="mt-0.5 text-sm font-semibold text-white">{pageTitle(pathname)}</p>
             </div>
           </div>
+          <div className="flex items-center gap-2">
+          <NotificationBell />
           <Link
             href="/profile"
             className="flex items-center gap-2 rounded-xl border border-border bg-surface-raised/70 px-3 py-2 text-xs font-medium text-gray-300 transition-colors hover:border-gold/30 hover:text-white"
@@ -276,6 +279,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <UserRound size={15} className="text-gold" />
             <span className="hidden sm:inline">My profile</span>
           </Link>
+          </div>
         </header>
 
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>

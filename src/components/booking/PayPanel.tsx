@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Building2, CreditCard, Hash, Loader2, Lock } from 'lucide-react';
 import { cn, formatCurrency } from '@/lib/utils';
 import type { PaymentChannel, PaymentOptions } from '@/lib/api/payments';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 export type PayChoice = 'full' | 'half' | 'balance';
 
@@ -59,7 +60,26 @@ export function PayPanel({ options, optionsLoading, mode, totalKobo, balanceKobo
   const payKobo = mode === 'balance' ? balanceKobo : choice === 'half' ? depositKobo : totalKobo;
 
   if (optionsLoading) {
-    return <div className="h-40 animate-pulse rounded-2xl bg-surface/60" aria-label="Loading payment methods" />;
+    return (
+      <div role="status" aria-label="Loading payment methods" className="space-y-4 rounded-2xl border border-border bg-surface/80 p-4 sm:p-5">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">How do you want to pay?</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {[0, 1].map((item) => (
+              <div key={item} className="flex items-start gap-3 rounded-xl border border-border bg-surface-raised/50 p-3">
+                <Skeleton variant="circular" className="mt-0.5 h-[18px] w-[18px] shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton variant="text" className="w-24" />
+                  <Skeleton variant="text" className="h-3 w-32" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <Skeleton className="h-12 w-full" />
+        <Skeleton variant="text" className="mx-auto h-2.5 w-64 max-w-full" />
+      </div>
+    );
   }
   if (!available.length) {
     return (

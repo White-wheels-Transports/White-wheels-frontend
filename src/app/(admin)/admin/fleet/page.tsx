@@ -31,6 +31,9 @@ import {
   type VehicleTypeSummary,
 } from '@/lib/api/vehicle-types';
 import { useAuthStore } from '@/store/auth';
+import { Select } from '@/components/ui/Select';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { digitsOnly, wholeNumberInput } from '@/lib/number-input';
 
 const CATEGORIES = ['exterior', 'interior', 'surroundings'] as const;
 type ImageCategory = (typeof CATEGORIES)[number];
@@ -98,9 +101,13 @@ function ImageGallery({ vehicle, refresh }: { vehicle: VehicleTypeSummary; refre
           <h3 className="font-semibold text-white">Vehicle photos</h3>
           <p className="mt-1 text-xs text-gray-500">Manage Cloudinary images by category.</p>
         </div>
-        <select value={category} onChange={(event) => { setCategory(event.target.value as ImageCategory); setOrderedIds(null); }} className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white">
-          {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
+        <Select
+          ariaLabel="Photo category"
+          value={category}
+          onChange={(next) => { setCategory(next); setOrderedIds(null); }}
+          className="h-10 w-44 rounded-lg bg-surface-raised"
+          options={CATEGORIES.map((item) => ({ value: item, label: item[0].toUpperCase() + item.slice(1) }))}
+        />
       </div>
 
       {canManageImages && (
@@ -271,11 +278,11 @@ export default function FleetManagementPage() {
           <h2 className="font-bold text-white sm:col-span-2 lg:col-span-4">Add vehicle type</h2>
           <input required minLength={2} maxLength={80} value={newType.name} onChange={(event) => field('name', event.target.value)} placeholder="Display name" className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" />
           <input required pattern="[a-z0-9_]{2,40}" value={newType.slug} onChange={(event) => field('slug', event.target.value)} placeholder="slug (e.g. bus_hiace)" className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" />
-          <input required min={1} max={100} type="number" value={newType.seatCapacity} onChange={(event) => field('seatCapacity', event.target.value)} aria-label="Seat capacity" placeholder="Seats" className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" />
+          <input required {...wholeNumberInput} maxLength={3} value={newType.seatCapacity ?? ''} onChange={(event) => field('seatCapacity', digitsOnly(event.target.value))} aria-label="Seat capacity" placeholder="Seats" className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" />
           <input required pattern="[a-z0-9-]{2,40}" value={newType.imageFolder} onChange={(event) => field('imageFolder', event.target.value)} placeholder="image folder" className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" />
           <input maxLength={500} value={newType.description} onChange={(event) => field('description', event.target.value)} placeholder="Description" className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white sm:col-span-2" />
-          <input min={0} type="number" value={newType.maxQuantity ?? ''} onChange={(event) => field('maxQuantity', event.target.value)} placeholder="Fleet limit (blank = unlimited)" className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" />
-          <input min={0} max={1000} type="number" value={newType.sortOrder ?? 0} onChange={(event) => field('sortOrder', event.target.value)} aria-label="Sort order" placeholder="Sort order" className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" />
+          <input {...wholeNumberInput} maxLength={5} value={newType.maxQuantity ?? ''} onChange={(event) => field('maxQuantity', digitsOnly(event.target.value))} placeholder="Fleet limit (blank = unlimited)" className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" />
+          <input {...wholeNumberInput} maxLength={4} value={newType.sortOrder ?? ''} onChange={(event) => field('sortOrder', digitsOnly(event.target.value))} aria-label="Sort order" placeholder="Sort order" className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" />
           <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
             <button type="submit" disabled={create.isPending} className="rounded-lg bg-gold px-4 py-2 text-sm font-bold text-black disabled:opacity-50">Create type</button>
             <button type="button" onClick={() => setShowCreate(false)} className="rounded-lg border border-border px-4 py-2 text-sm text-gray-300">Close</button>
@@ -284,7 +291,7 @@ export default function FleetManagementPage() {
       )}
 
       {types.isPending ? (
-        <div className="grid gap-4 lg:grid-cols-2">{[1, 2, 3].map((item) => <div key={item} className="h-72 animate-pulse rounded-2xl bg-surface" />)}</div>
+        <FleetSkeleton />
       ) : types.isError ? (
         <div className="rounded-2xl border border-red-400/20 bg-surface p-8 text-center">
           <p className="font-semibold text-white">Fleet catalog couldn&apos;t be loaded</p>
@@ -304,10 +311,10 @@ export default function FleetManagementPage() {
                 <form onSubmit={(event) => { event.preventDefault(); save.mutate({ id: vehicle.id, input: { name: editing.name, description: editing.description, seatCapacity: editing.seatCapacity, imageFolder: editing.imageFolder, sortOrder: editing.sortOrder } }); }} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <input value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} required className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" aria-label="Vehicle name" />
                   <input value={editing.slug} disabled className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-gray-500" aria-label="Vehicle slug" />
-                  <input value={editing.seatCapacity} type="number" min={1} max={100} onChange={(event) => setEditing({ ...editing, seatCapacity: Number(event.target.value) })} className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" aria-label="Seat capacity" />
+                  <input {...wholeNumberInput} maxLength={3} value={editing.seatCapacity} onChange={(event) => setEditing({ ...editing, seatCapacity: Number(digitsOnly(event.target.value)) })} className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" aria-label="Seat capacity" />
                   <input value={editing.imageFolder} onChange={(event) => setEditing({ ...editing, imageFolder: event.target.value })} className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" aria-label="Image folder" />
                   <textarea value={editing.description} maxLength={500} onChange={(event) => setEditing({ ...editing, description: event.target.value })} className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white sm:col-span-2" aria-label="Description" />
-                  <input value={editing.sortOrder} type="number" min={0} max={1000} onChange={(event) => setEditing({ ...editing, sortOrder: Number(event.target.value) })} className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" aria-label="Sort order" />
+                  <input {...wholeNumberInput} maxLength={4} value={editing.sortOrder} onChange={(event) => setEditing({ ...editing, sortOrder: Number(digitsOnly(event.target.value)) })} className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" aria-label="Sort order" />
                   <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
                     <button type="submit" disabled={save.isPending} className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-black"><Save size={14} /> Save details</button>
                     <button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-border px-4 py-2 text-sm text-gray-300">Cancel</button>
@@ -342,7 +349,7 @@ export default function FleetManagementPage() {
                   <div className="mt-5 grid gap-3 rounded-xl border border-border bg-surface-raised/40 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
                     <label className="text-xs font-semibold text-gray-400">
                       Maximum fleet per day <span className="font-normal text-gray-600">(blank = unlimited)</span>
-                      <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={5} placeholder="e.g. 4" value={limitValue} onChange={(event) => setEditingMax((current) => ({ ...current, [vehicle.id]: event.target.value.replace(/\D/g, '') }))} aria-label={`${vehicle.name} fleet limit`} className="mt-2 block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white placeholder:text-gray-600 sm:max-w-64" />
+                      <input {...wholeNumberInput} maxLength={5} placeholder="e.g. 4" value={limitValue} onChange={(event) => setEditingMax((current) => ({ ...current, [vehicle.id]: digitsOnly(event.target.value) }))} aria-label={`${vehicle.name} fleet limit`} className="mt-2 block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white placeholder:text-gray-600 sm:max-w-64" />
                     </label>
                     <button type="button" onClick={() => availability.mutate({ id: vehicle.id, input: { maxQuantity: limitValue === '' ? null : Number(limitValue) } })} disabled={availability.isPending || invalidLimit} className="inline-flex items-center justify-center gap-2 rounded-lg border border-gold/30 px-3 py-2 text-xs font-semibold text-gold disabled:opacity-50">
                       <Save size={13} /> Save limit
@@ -359,6 +366,43 @@ export default function FleetManagementPage() {
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Placeholder vehicle cards shaped like the loaded ones: icon, name and pill, a
+ *  meta line, a description, action buttons, then the fleet-limit panel. */
+function FleetSkeleton() {
+  return (
+    <div role="status" aria-label="Loading fleet" className="space-y-4">
+      {[0, 1, 2].map((item) => (
+        <div key={item} className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 flex-1 gap-4">
+              <Skeleton className="h-14 w-14 shrink-0" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Skeleton variant="text" className="h-5 w-40" />
+                  <Skeleton className="h-5 w-12 rounded-full" />
+                </div>
+                <Skeleton variant="text" className="h-3 w-48" />
+                <Skeleton variant="text" className="w-3/4 max-w-md" />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              {['w-24', 'w-20', 'w-32'].map((width) => <Skeleton key={width} className={`h-9 ${width} rounded-lg`} />)}
+            </div>
+          </div>
+          <div className="mt-5 grid gap-3 rounded-xl border border-border bg-surface-raised/40 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
+            <div className="space-y-2">
+              <Skeleton variant="text" className="h-3 w-52" />
+              <Skeleton className="h-10 w-full rounded-lg sm:max-w-64" />
+            </div>
+            <Skeleton className="h-9 w-24 rounded-lg" />
+            <Skeleton className="h-9 w-24 rounded-lg" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

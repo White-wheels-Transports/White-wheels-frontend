@@ -19,6 +19,7 @@ import {
   type Receipt,
 } from '@/lib/api/documents';
 import { formatCurrency } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 const naira = (kobo: number) => formatCurrency(kobo / 100);
 const when = (iso: string) =>
@@ -72,7 +73,20 @@ export function DocumentsCard({ bookingId, asStaff = false }: { bookingId: strin
   });
 
   const data = docs.data;
-  if (docs.isPending) return <div className="h-28 animate-pulse rounded-2xl bg-surface-raised" />;
+  if (docs.isPending) {
+    return (
+      <article role="status" aria-label="Loading documents" className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+        <DocumentsHeader asStaff={asStaff} />
+        <div className="mt-5 flex items-start justify-between gap-3 rounded-xl border border-border bg-surface-raised p-3.5">
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton variant="text" className="w-44" />
+            <Skeleton variant="text" className="h-3 w-56 max-w-full" />
+          </div>
+          <Skeleton className="h-8 w-24 rounded-lg" />
+        </div>
+      </article>
+    );
+  }
   if (docs.isError) {
     return (
       <article className="rounded-2xl border border-border bg-surface p-5 text-sm text-red-200">
@@ -84,13 +98,7 @@ export function DocumentsCard({ bookingId, asStaff = false }: { bookingId: strin
 
   return (
     <article id="documents" className="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 sm:p-6">
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><FileText size={18} /></span>
-        <div>
-          <h2 className="font-bold text-white">Invoice &amp; receipts</h2>
-          <p className="mt-1 text-xs text-gray-500">A new receipt for every payment{asStaff ? '' : ', also emailed to you'}</p>
-        </div>
-      </div>
+      <DocumentsHeader asStaff={asStaff} />
 
       <ul className="mt-5 space-y-3">
         {data.invoice && (
@@ -170,5 +178,17 @@ function DownloadButton({ busy, disabled, onClick }: { busy: boolean; disabled: 
       {busy || disabled ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
       {disabled ? 'Preparing' : 'PDF'}
     </button>
+  );
+}
+
+function DocumentsHeader({ asStaff }: { asStaff?: boolean }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><FileText size={18} /></span>
+      <div>
+        <h2 className="font-bold text-white">Invoice &amp; receipts</h2>
+        <p className="mt-1 text-xs text-gray-500">A new receipt for every payment{asStaff ? '' : ', also emailed to you'}</p>
+      </div>
+    </div>
   );
 }

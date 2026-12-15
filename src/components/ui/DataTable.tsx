@@ -93,14 +93,30 @@ export function TableMessage({ colSpan, children }: { colSpan: number; children:
   );
 }
 
-export function TableSkeleton({ colSpan, rows = 5 }: { colSpan: number; rows?: number }) {
+/** Widths that vary per row and column, so the placeholder reads like real data. */
+const SKELETON_WIDTHS = ['w-24', 'w-32', 'w-20', 'w-28', 'w-16'];
+
+/**
+ * Loading rows shaped like the real ones: one cell under each column header,
+ * each with a main line and a quieter second line (CellMain + CellSub), so
+ * the table doesn't jump when the data arrives.
+ */
+export function TableSkeleton({ colSpan, rows = 5, align = [] }: { colSpan: number; rows?: number; align?: Align[] }) {
   return (
     <>
-      {Array.from({ length: rows }).map((_, i) => (
-        <tr key={i}>
-          <td colSpan={colSpan} className="px-5 py-4">
-            <div className="h-9 animate-pulse rounded-lg bg-surface-raised" />
-          </td>
+      {Array.from({ length: rows }).map((_, row) => (
+        <tr key={row} aria-hidden="true">
+          {Array.from({ length: colSpan }).map((_, col) => {
+            const right = align[col] === 'right';
+            return (
+              <td key={col} className="px-4 py-3.5 align-middle first:pl-5 last:pr-5">
+                <div className={cn('flex flex-col gap-1.5', right && 'items-end')}>
+                  <div className={cn('h-3.5 animate-pulse rounded bg-surface-raised', SKELETON_WIDTHS[(row + col) % SKELETON_WIDTHS.length])} />
+                  <div className={cn('h-2.5 animate-pulse rounded bg-surface-raised/70', SKELETON_WIDTHS[(row + col + 2) % SKELETON_WIDTHS.length], 'max-w-[70%]')} />
+                </div>
+              </td>
+            );
+          })}
         </tr>
       ))}
     </>

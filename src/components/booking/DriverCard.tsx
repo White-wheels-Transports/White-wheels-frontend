@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Car, Phone, UserRound } from 'lucide-react';
 import { fleetKeys, getBookingDriver } from '@/lib/api/fleet';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 const PAID: readonly string[] = ['partially_paid', 'confirmed', 'in_progress'];
 
@@ -27,7 +28,13 @@ export function DriverCard({ bookingId, status }: { bookingId: string; status: s
         </div>
       </div>
       {driver.isLoading ? (
-        <div className="mt-5 h-16 animate-pulse rounded-xl bg-surface-raised" />
+        <div role="status" aria-label="Loading driver" className="mt-5 flex items-center gap-3 rounded-xl border border-border px-4 py-3">
+          <Skeleton variant="circular" className="h-[18px] w-[18px] shrink-0" />
+          <div className="flex-1 space-y-2">
+            <Skeleton variant="text" className="w-40" />
+            <Skeleton variant="text" className="h-3 w-64 max-w-full" />
+          </div>
+        </div>
       ) : !driver.data?.assigned ? (
         <div className="mt-5 flex items-center gap-3 rounded-xl border border-dashed border-border px-4 py-3">
           <UserRound size={18} className="shrink-0 text-gray-500" />

@@ -5,7 +5,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { extractApiError } from '@/lib/api/client';
+import { Select } from '@/components/ui/Select';
 import { StateSelect } from '@/components/ui/StateSelect';
+import { decimalInput, digitsOnly, wholeNumberInput } from '@/lib/number-input';
 import { formatCurrency } from '@/lib/utils';
 import {
   listPricingRules,
@@ -17,16 +19,17 @@ import {
   type PricingRuleInput,
 } from '@/lib/api/pricing';
 import { useAuthStore } from '@/store/auth';
-import { Table, TableCard, TableMessage, TBody, Td, Th, THead, Tr } from '@/components/ui/DataTable';
+import { Table, TableCard, TableMessage, TableSkeleton, TBody, Td, Th, THead, Tr } from '@/components/ui/DataTable';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 type RateDraft = Record<string, string>;
-const RATE_FIELDS: { key: keyof PricingRuleInput; label: string; step?: string; max?: string }[] = [
+const RATE_FIELDS: { key: keyof PricingRuleInput; label: string; decimals?: number }[] = [
   { key: 'baseRatePerDayWithinRegionKobo', label: 'Daily rate · within region (kobo)' },
   { key: 'baseRatePerDayOutstationKobo', label: 'Daily rate · outstation (kobo)' },
   { key: 'perKmRateKobo', label: 'Per km (kobo)' },
   { key: 'overtimePerHourKobo', label: 'Overtime / hour (kobo)' },
   { key: 'outOfRegionSurchargeKobo', label: 'Out-of-region surcharge (kobo)' },
-  { key: 'kmPerLitre', label: 'Fuel efficiency (km/L)', step: '0.1' },
+  { key: 'kmPerLitre', label: 'Fuel efficiency (km/L)', decimals: 1 },
 ];
 
 function draftFromRule(rule?: PricingRule): RateDraft {
@@ -117,7 +120,27 @@ export default function PricingManagementPage() {
           <button type="button" onClick={() => void rules.refetch()} className="inline-flex items-center gap-2 text-xs font-semibold text-gray-400 hover:text-gold"><RefreshCw size={13} /> Refresh</button>
         </div>
         {rules.isPending ? (
-          <div className="mt-4 h-40 animate-pulse rounded-xl bg-surface-raised" />
+          <div role="status" aria-label="Loading rate cards" className="mt-4 space-y-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="rounded-xl border border-border bg-surface-raised/30 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="space-y-2">
+                    <div className="h-4 w-40 animate-pulse rounded bg-surface-raised" />
+                    <div className="h-2.5 w-32 animate-pulse rounded bg-surface-raised/70" />
+                  </div>
+                  <div className="h-8 w-20 animate-pulse rounded-lg bg-surface-raised" />
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                  {[0, 1, 2, 3].map((j) => (
+                    <div key={j} className="space-y-2 rounded-lg border border-border/70 bg-surface px-3 py-2.5">
+                      <div className="h-2.5 w-24 animate-pulse rounded bg-surface-raised/70" />
+                      <div className="h-3.5 w-16 animate-pulse rounded bg-surface-raised" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         ) : rules.isError ? (
           <div className="mt-4 rounded-xl border border-red-400/20 p-5 text-sm text-red-200">Unable to load rate cards: {extractApiError(rules.error)}</div>
         ) : (
@@ -174,17 +197,22 @@ export default function PricingManagementPage() {
                 )}
                 {editingId === rule.vehicleTypeId && (
                   <form onSubmit={(event) => { event.preventDefault(); submitRate(rule); }} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {RATE_FIELDS.map(({ key, label, step }) => (
+                    {RATE_FIELDS.map(({ key, label, decimals }) => (
                       <label key={key} className="text-xs font-medium text-gray-400">
                         {label}
-                        <input required type="number" min={key === 'kmPerLitre' ? '0.1' : '0'} step={step ?? '1'} value={rateDraft[key] ?? ''} onChange={(event) => setRateDraft((current) => ({ ...current, [key]: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white" />
+                        <input required {...(decimals ? decimalInput : wholeNumberInput)} maxLength={12} value={rateDraft[key] ?? ''} onChange={(event) => setRateDraft((current) => ({ ...current, [key]: digitsOnly(event.target.value, decimals) }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white" />
                       </label>
                     ))}
                     <label className="text-xs font-medium text-gray-400">
                       Fuel type
-                      <select required value={rateDraft.fuelType ?? ''} onChange={(event) => setRateDraft((current) => ({ ...current, fuelType: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white">
-                        <option value="" disabled>Select fuel</option><option value="petrol">Petrol</option><option value="diesel">Diesel</option>
-                      </select>
+                      <Select
+                        required
+                        value={rateDraft.fuelType ?? ''}
+                        onChange={(fuelType) => setRateDraft((current) => ({ ...current, fuelType }))}
+                        placeholder="Select fuel"
+                        className="mt-1.5 h-[38px] rounded-lg"
+                        options={[{ value: 'petrol', label: 'Petrol' }, { value: 'diesel', label: 'Diesel' }]}
+                      />
                     </label>
                     <div className="flex items-end gap-2">
                       <button type="submit" disabled={saveRule.isPending} className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-xs font-bold text-black disabled:opacity-50"><Save size={13} /> Save</button>
@@ -245,7 +273,7 @@ export default function PricingManagementPage() {
               ariaLabel="Destination state"
               disabled={states.isPending}
             />
-            <input required type="number" min={1} max={5000} value={distanceForm.distanceKm} onChange={(event) => setDistanceForm((current) => ({ ...current, distanceKm: event.target.value }))} placeholder="Distance (km)" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white" />
+            <input required {...wholeNumberInput} maxLength={4} value={distanceForm.distanceKm} onChange={(event) => setDistanceForm((current) => ({ ...current, distanceKm: digitsOnly(event.target.value) }))} placeholder="Distance (km)" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-white" />
             <button type="submit" disabled={saveDistance.isPending} className="inline-flex items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-bold text-black disabled:opacity-50"><Save size={14} /> Save distance</button>
           </form>
         )}
@@ -253,11 +281,13 @@ export default function PricingManagementPage() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <label className="sr-only" htmlFor="distance-search">Search routes</label>
           <input id="distance-search" value={search} onChange={(event) => { setSearch(event.target.value); setShown(PAGE_ROWS); }} placeholder="Search states" className="w-full max-w-sm rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white placeholder:text-gray-600" />
-          <span className="text-xs text-gray-500">{visibleDistances.length === (distances.data?.length ?? 0) ? `${visibleDistances.length} routes` : `${visibleDistances.length} of ${distances.data?.length ?? 0} routes`}</span>
+          {distances.data ? (
+            <span className="text-xs text-gray-500">{visibleDistances.length === distances.data.length ? `${visibleDistances.length} routes` : `${visibleDistances.length} of ${distances.data.length} routes`}</span>
+          ) : (
+            <Skeleton variant="text" className="h-3 w-16" />
+          )}
         </div>
-        {distances.isPending ? (
-          <div className="mt-4 h-32 animate-pulse rounded-xl bg-surface-raised" />
-        ) : distances.isError ? (
+        {distances.isError ? (
           <p className="mt-4 rounded-xl border border-red-400/20 p-4 text-sm text-red-200">Unable to load distances: {extractApiError(distances.error)}</p>
         ) : (
           <TableCard
@@ -278,7 +308,7 @@ export default function PricingManagementPage() {
                 <Th className="hidden sm:table-cell">Source</Th>
               </THead>
               <TBody>
-                {visibleDistances.slice(0, shown).map((distance) => (
+                {distances.isPending ? <TableSkeleton colSpan={4} rows={6} align={['left', 'left', 'right', 'left']} /> : visibleDistances.slice(0, shown).map((distance) => (
                   <Tr key={`${distance.originState}-${distance.destinationState}`}>
                     <Td className="text-gray-300">{stateName(distance.originState)}</Td>
                     <Td className="text-gray-300">{stateName(distance.destinationState)}</Td>
@@ -290,7 +320,7 @@ export default function PricingManagementPage() {
                     </Td>
                   </Tr>
                 ))}
-                {!visibleDistances.length && <TableMessage colSpan={4}>No matching routes.</TableMessage>}
+                {distances.isSuccess && !visibleDistances.length && <TableMessage colSpan={4}>No matching routes.</TableMessage>}
               </TBody>
             </Table>
           </TableCard>

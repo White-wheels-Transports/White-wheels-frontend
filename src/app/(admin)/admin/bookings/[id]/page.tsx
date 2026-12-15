@@ -21,7 +21,7 @@ import {
 import { BookingActions } from '@/components/admin/BookingActions';
 import { DocumentsCard } from '@/components/booking/DocumentsCard';
 import { AssignmentPanel } from '@/components/admin/AssignmentPanel';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { CardSkeleton, Skeleton } from '@/components/ui/Skeleton';
 import { getAdminBooking } from '@/lib/api/bookings';
 import { DraftIssues } from '@/components/booking/DraftIssues';
 import { extractApiError } from '@/lib/api/client';
@@ -75,12 +75,36 @@ export default function AdminBookingDetailPage() {
 
   if (query.isPending) {
     return (
-      <div className="mx-auto max-w-7xl space-y-5">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-48 w-full rounded-3xl" />
-        <div className="grid gap-5 lg:grid-cols-2">
-          <Skeleton className="h-64 w-full rounded-2xl" />
-          <Skeleton className="h-64 w-full rounded-2xl" />
+      <div role="status" aria-label="Loading booking" className="mx-auto max-w-7xl space-y-6">
+        <Link href="/admin/bookings" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-400 transition-colors hover:text-gold">
+          <ArrowLeft size={16} /> All booking requests
+        </Link>
+        <section className="flex flex-col gap-6 rounded-3xl border border-border bg-surface p-6 sm:flex-row sm:items-start sm:justify-between sm:p-8">
+          <div className="min-w-0">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold">Booking record</p>
+            <div className="mt-3 flex items-center gap-3">
+              <Skeleton className="h-8 w-56 rounded-lg" />
+              <Skeleton className="h-6 w-20 rounded-full" />
+            </div>
+            <Skeleton variant="text" className="mt-3 w-64 max-w-full" />
+          </div>
+          <div className="rounded-2xl border border-border bg-surface-raised/60 px-5 py-4 sm:min-w-56">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Payment status</p>
+            <Skeleton variant="text" className="mt-3 h-5 w-28" />
+            <Skeleton variant="text" className="mt-2 h-3 w-24" />
+          </div>
+        </section>
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+          <div className="space-y-5">
+            <CardSkeleton rows={4} />
+            <CardSkeleton rows={2} />
+            <CardSkeleton rows={5} />
+          </div>
+          <div className="space-y-5">
+            <CardSkeleton rows={6} />
+            <CardSkeleton rows={3} />
+            <CardSkeleton rows={2} />
+          </div>
         </div>
       </div>
     );

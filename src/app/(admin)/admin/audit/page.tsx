@@ -1,20 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { endOfDay, format, isSameDay, isToday, isYesterday, startOfDay, startOfMonth, subDays } from 'date-fns';
-import { CalendarDays, ChevronDown, Lock, ScrollText, Search, X } from 'lucide-react';
-import { DayPicker, type DateRange } from 'react-day-picker';
-import 'react-day-picker/style.css';
+import { format, isToday, isYesterday } from 'date-fns';
+import { Lock, ScrollText, Search, X } from 'lucide-react';
+import { DateRangePicker, rangeToIso, type DateRangeValue } from '@/components/ui/DatePicker';
+import { Select } from '@/components/ui/Select';
 import { AUDIT_CATEGORIES, getAuditTrail, type AuditCategory, type AuditLine } from '@/lib/api/audit';
 import { fleetKeys, listDrivers } from '@/lib/api/fleet';
 import { listUsers } from '@/lib/api/users';
 import { useAuthStore } from '@/store/auth';
+import { badgeLabel } from '@/components/ui/Badge';
 
 const PAGE_SIZE = 50;
 const field =
   'h-10 rounded-lg border border-border bg-surface-raised px-3 text-sm text-white placeholder:text-gray-500 focus:border-gold/60 focus:outline-none';
+const selectField = 'h-10 rounded-lg bg-surface-raised';
 
 const CATEGORY_TONE: Record<string, string> = {
   payments: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
@@ -32,98 +34,6 @@ const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(AUDIT_CATEGORI
 CATEGORY_LABEL.fleet = 'Drivers';
 CATEGORY_LABEL.documents = 'Documents';
 CATEGORY_LABEL.jobs = 'Tasks';
-
-const calendarStyle = {
-  '--rdp-accent-color': '#ffaa00',
-  '--rdp-accent-background-color': 'rgba(255, 170, 0, 0.14)',
-  '--rdp-range_middle-background-color': 'rgba(255, 170, 0, 0.14)',
-  '--rdp-range_start-date-background-color': '#ffaa00',
-  '--rdp-range_end-date-background-color': '#ffaa00',
-  '--rdp-range_start-color': '#000',
-  '--rdp-range_end-color': '#000',
-  '--rdp-day-height': '2.4rem',
-  '--rdp-day-width': '2.4rem',
-  '--rdp-day_button-height': '2.2rem',
-  '--rdp-day_button-width': '2.2rem',
-  '--rdp-today-color': '#ffaa00',
-} as CSSProperties;
-
-function rangeLabel(r: DateRange | undefined) {
-  if (!r?.from) return 'Any date';
-  const to = r.to ?? r.from;
-  if (isSameDay(r.from, to)) return isToday(r.from) ? 'Today' : format(r.from, 'd MMM yyyy');
-  return r.from.getFullYear() === to.getFullYear()
-    ? `${format(r.from, 'd MMM')} – ${format(to, 'd MMM yyyy')}`
-    : `${format(r.from, 'd MMM yyyy')} – ${format(to, 'd MMM yyyy')}`;
-}
-
-/** One button: the chosen range, a calendar and quick picks. */
-function DateRangeFilter({ value, onChange }: { value: DateRange | undefined; onChange: (r: DateRange | undefined) => void }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => e.target instanceof Node && !box.current?.contains(e.target) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
-  const today = new Date();
-  const pick = (r: DateRange | undefined) => {
-    onChange(r);
-    setOpen(false);
-  };
-  const presets: [string, DateRange][] = [
-    ['Today', { from: today, to: today }],
-    ['Last 7 days', { from: subDays(today, 6), to: today }],
-    ['Last 30 days', { from: subDays(today, 29), to: today }],
-    ['This month', { from: startOfMonth(today), to: today }],
-  ];
-  return (
-    <div ref={box} className="relative">
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className={`${field} flex w-full items-center gap-2 text-left hover:border-gold/50`}
-      >
-        <CalendarDays size={15} className="shrink-0 text-gold" />
-        <span className={`min-w-0 flex-1 truncate ${value?.from ? 'text-white' : 'text-gray-500'}`}>{rangeLabel(value)}</span>
-        <ChevronDown size={14} className={`shrink-0 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div role="dialog" aria-label="Choose dates" className="absolute right-0 top-full z-50 mt-2 flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3 shadow-2xl shadow-black/50 sm:flex-row">
-          <div className="flex flex-wrap gap-1 sm:w-32 sm:flex-col">
-            {presets.map(([label, r]) => (
-              <button key={label} type="button" onClick={() => pick(r)} className="rounded-lg px-3 py-1.5 text-left text-xs font-medium text-gray-300 hover:bg-gold/10 hover:text-gold">
-                {label}
-              </button>
-            ))}
-            <button type="button" onClick={() => pick(undefined)} className="rounded-lg px-3 py-1.5 text-left text-xs font-medium text-gray-500 hover:bg-surface-raised hover:text-white">
-              Any date
-            </button>
-          </div>
-          <DayPicker
-            mode="range"
-            selected={value}
-            onSelect={(r) => onChange(r)}
-            disabled={{ after: today }}
-            defaultMonth={value?.from ?? today}
-            weekStartsOn={1}
-            showOutsideDays
-            className="text-gray-300 [&_.rdp-day_button:hover]:bg-gold/10 [&_.rdp-day_button]:rounded-lg [&_.rdp-button_next:hover]:bg-surface-raised [&_.rdp-button_previous:hover]:bg-surface-raised"
-            style={calendarStyle}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
 
 function dayLabel(iso: string) {
   const d = new Date(iso);
@@ -149,9 +59,8 @@ export default function AuditPage() {
   const [actorId, setActorId] = useState('');
   const [driverId, setDriverId] = useState('');
   const [category, setCategory] = useState<AuditCategory | ''>('');
-  const [range, setRange] = useState<DateRange | undefined>();
-  const from = range?.from ? startOfDay(range.from).toISOString() : '';
-  const to = range?.from ? endOfDay(range.to ?? range.from).toISOString() : '';
+  const [range, setRange] = useState<DateRangeValue>({ from: '', to: '' });
+  const { from, to } = rangeToIso(range);
   const [page, setPage] = useState(1);
   const bookingQ = useDebounced(booking.trim());
 
@@ -186,7 +95,7 @@ export default function AuditPage() {
     setActorId('');
     setDriverId('');
     setCategory('');
-    setRange(undefined);
+    setRange({ from: '', to: '' });
   };
 
   if (!allowed) {
@@ -220,31 +129,33 @@ export default function AuditPage() {
           <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
           <input value={booking} onChange={(e) => setBooking(e.target.value)} placeholder="Booking reference" aria-label="Booking reference" className={`${field} w-full pl-8 uppercase placeholder:normal-case`} />
         </label>
-        <select aria-label="Staff member" value={actorId} onChange={(e) => setActorId(e.target.value)} className={field}>
-          <option value="">Anyone (staff or system)</option>
-          {staff.data?.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.fullName} · {u.role.replace('_', ' ')}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Driver" value={driverId} onChange={(e) => setDriverId(e.target.value)} className={field}>
-          <option value="">Any driver</option>
-          {drivers.data?.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value as AuditCategory | '')} className={field}>
-          <option value="">All activity (except sign-ins)</option>
-          {AUDIT_CATEGORIES.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <DateRangeFilter value={range} onChange={setRange} />
+        <Select
+          ariaLabel="Staff member"
+          value={actorId}
+          onChange={setActorId}
+          className={selectField}
+          searchPlaceholder="Search staff"
+          options={[
+            { value: '', label: 'Anyone (staff or system)' },
+            ...(staff.data ?? []).map((u) => ({ value: u.id, label: u.fullName, hint: badgeLabel(u.role) })),
+          ]}
+        />
+        <Select
+          ariaLabel="Driver"
+          value={driverId}
+          onChange={setDriverId}
+          className={selectField}
+          searchPlaceholder="Search drivers"
+          options={[{ value: '', label: 'Any driver' }, ...(drivers.data ?? []).map((d) => ({ value: d.id, label: d.name, hint: d.phone }))]}
+        />
+        <Select
+          ariaLabel="Category"
+          value={category}
+          onChange={setCategory}
+          className={selectField}
+          options={[{ value: '' as const, label: 'All activity (except sign-ins)' }, ...AUDIT_CATEGORIES.map(([value, label]) => ({ value, label }))]}
+        />
+        <DateRangePicker value={range} onChange={setRange} noFuture className="[&>button]:h-10 [&>button]:rounded-lg [&>button]:bg-surface-raised" />
         <div className="flex items-center justify-between gap-2 sm:col-span-2 lg:col-span-1">
           <p className="truncate text-xs text-gray-500">
             {trail.data ? `${trail.data.total.toLocaleString()} ${trail.data.total === 1 ? 'entry' : 'entries'}` : ' '}
@@ -258,7 +169,18 @@ export default function AuditPage() {
       </div>
 
       {trail.isLoading ? (
-        <div className="h-64 animate-pulse rounded-2xl bg-surface" />
+        <section role="status" aria-label="Loading activity">
+          <div className="mb-2 ml-1 h-2.5 w-24 animate-pulse rounded bg-surface-raised" />
+          <ol className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <li key={i} className="grid grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-3.5 sm:grid-cols-[3.25rem_minmax(0,1fr)_auto]">
+                <div className="h-3 w-9 animate-pulse rounded bg-surface-raised/70" />
+                <div className={`h-3.5 animate-pulse rounded bg-surface-raised ${['w-3/4', 'w-1/2', 'w-2/3'][i % 3]}`} />
+                <div className="col-start-2 mt-1.5 h-6 w-20 animate-pulse rounded-full bg-surface-raised sm:col-start-3 sm:mt-0" />
+              </li>
+            ))}
+          </ol>
+        </section>
       ) : trail.isError ? (
         <p className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-200">Couldn&apos;t load the audit trail. Try again.</p>
       ) : !items.length ? (

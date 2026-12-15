@@ -1,5 +1,6 @@
 'use client';
 
+import { CardSkeleton, RowsSkeleton } from '@/components/ui/Skeleton';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -17,6 +18,7 @@ import {
 import toast from 'react-hot-toast';
 import { getBooking, quoteBooking, rebookBooking, updateBooking } from '@/lib/api/bookings';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
+import { StateSelect } from '@/components/ui/StateSelect';
 import { cancelBooking } from '@/lib/api/bookings';
 import { extractApiError } from '@/lib/api/client';
 import {
@@ -210,7 +212,7 @@ export default function BookingDetailPage() {
   });
 
   if (bookingQuery.isPending) {
-    return <div className="mx-auto max-w-5xl space-y-4"><div className="h-24 animate-pulse rounded-2xl bg-surface" /><div className="h-72 animate-pulse rounded-2xl bg-surface" /></div>;
+    return <BookingSkeleton />;
   }
   if (bookingQuery.isError || !booking) {
     return (
@@ -259,9 +261,9 @@ export default function BookingDetailPage() {
         </div>
       ) : isDraft ? (
         <form onSubmit={(event) => { event.preventDefault(); update.mutate(); }} className="mt-5 grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="text-xs text-gray-400">Pickup state<select required value={form.originState} onChange={(event) => setForm((value) => ({ ...value, originState: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white"><option value="">Select state</option>{states.data?.filter((item) => item.canBeOrigin).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+          <label className="text-xs text-gray-400">Pickup state<StateSelect required value={form.originState} onChange={(originState) => setForm((value) => ({ ...value, originState }))} options={states.data?.filter((item) => item.canBeOrigin) ?? []} placeholder="Select state" ariaLabel="Pickup state" disabled={states.isPending} className="mt-1.5 rounded-lg bg-surface-raised" /></label>
           <label className="text-xs text-gray-400 lg:col-span-3">Pickup address<input required minLength={3} maxLength={300} value={form.pickupLocation} onChange={(event) => setForm((value) => ({ ...value, pickupLocation: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
-          <label className="text-xs text-gray-400">Destination state<select required value={form.destinationState} onChange={(event) => setForm((value) => ({ ...value, destinationState: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white"><option value="">Select state</option>{states.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+          <label className="text-xs text-gray-400">Destination state<StateSelect required value={form.destinationState} onChange={(destinationState) => setForm((value) => ({ ...value, destinationState }))} options={states.data ?? []} placeholder="Select state" ariaLabel="Destination state" disabled={states.isPending} className="mt-1.5 rounded-lg bg-surface-raised" /></label>
           <label className="text-xs text-gray-400 lg:col-span-3">Destination address<input required minLength={3} maxLength={300} value={form.dropoffLocation} onChange={(event) => setForm((value) => ({ ...value, dropoffLocation: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
           <div className="sm:col-span-2"><DateTimePicker label="Pickup date and time" value={form.pickupDate} onChange={(value) => setForm((formValue) => ({ ...formValue, pickupDate: value ?? '' }))} /></div>
           {needsReturnDate(booking.tripType) && <div className="sm:col-span-2"><DateTimePicker label="Return date and time" value={form.returnDate} minValue={form.pickupDate} onChange={(value) => setForm((formValue) => ({ ...formValue, returnDate: value ?? '' }))} /></div>}
@@ -318,7 +320,7 @@ export default function BookingDetailPage() {
         <div><h2 className="font-bold text-white">Payments & refunds</h2><p className="mt-1 text-xs text-gray-500">Verified provider transactions</p></div>
         <button type="button" onClick={() => void paymentsQuery.refetch()} aria-label="Refresh payments" className="text-gray-500 hover:text-gold"><RefreshCw size={15} /></button>
       </div>
-      {paymentsQuery.isPending ? <div className="mt-4 h-20 animate-pulse rounded-xl bg-surface-raised" /> : paymentsQuery.isError ? (
+      {paymentsQuery.isPending ? <RowsSkeleton rows={2} className="mt-3" /> : paymentsQuery.isError ? (
         <p className="mt-4 text-sm text-red-200">Payments couldn&apos;t be loaded: {extractApiError(paymentsQuery.error)}</p>
       ) : paymentsQuery.data.payments.length ? (
         <ul className="mt-3 divide-y divide-border">
@@ -449,6 +451,49 @@ export default function BookingDetailPage() {
           </aside>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Same frame as the loaded page: back link, header, progress, then the two columns of cards. */
+function BookingSkeleton() {
+  const bar = 'animate-pulse rounded bg-surface-raised';
+  return (
+    <div role="status" aria-label="Loading booking" className="mx-auto max-w-6xl space-y-6">
+      <div className={`h-4 w-28 ${bar}`} />
+      <section className="flex flex-col gap-5 rounded-3xl border border-border bg-surface p-6 sm:flex-row sm:items-start sm:justify-between sm:p-8">
+        <div className="space-y-3">
+          <div className={`h-3 w-32 ${bar}`} />
+          <div className={`h-8 w-56 ${bar}`} />
+          <div className={`h-3 w-40 ${bar}`} />
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="h-6 w-24 animate-pulse rounded-full bg-surface-raised" />
+          <div className="h-9 w-40 animate-pulse rounded-xl bg-surface-raised" />
+        </div>
+      </section>
+      <section className="rounded-3xl border border-border bg-surface p-6">
+        <div className="grid grid-cols-4 gap-2">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="space-y-2">
+              <div className="h-1 animate-pulse rounded-full bg-surface-raised" />
+              <div className={`h-2.5 w-16 ${bar}`} />
+            </div>
+          ))}
+        </div>
+        <div className={`mt-6 h-5 w-48 ${bar}`} />
+        <div className={`mt-3 h-3 w-2/3 ${bar}`} />
+      </section>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+        <div className="space-y-5">
+          <CardSkeleton rows={4} />
+          <CardSkeleton rows={4} icon={false} />
+        </div>
+        <div className="space-y-5">
+          <CardSkeleton rows={2} />
+          <CardSkeleton rows={3} />
+        </div>
+      </div>
     </div>
   );
 }

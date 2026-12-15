@@ -1,5 +1,6 @@
 'use client';
 
+import { ListSkeleton } from '@/components/ui/Skeleton';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -75,7 +76,7 @@ export default function BookingsPage() {
             <p className="mt-1 text-xs text-gray-500">Filter your recent and upcoming activity.</p>
           </div>
           <span className="rounded-full border border-border bg-surface-raised px-3 py-1 text-xs font-medium text-gray-400">
-            {bookings.isPending ? 'Loading…' : `${bookings.data?.data.total ?? 0} shown`}
+            {bookings.data ? `${bookings.data.data.total} shown` : <span className="inline-block h-2.5 w-14 animate-pulse rounded bg-surface" />}
           </span>
         </div>
 
@@ -99,11 +100,7 @@ export default function BookingsPage() {
         </div>
 
         {bookings.isPending ? (
-          <div className="space-y-3 p-5 sm:p-6" aria-label="Loading bookings">
-            {[0, 1, 2].map((item) => (
-              <div key={item} className="h-24 animate-pulse rounded-xl bg-surface-raised" />
-            ))}
-          </div>
+          <ListSkeleton rows={4} meta label="Loading bookings" />
         ) : bookings.isError ? (
           <div className="px-6 py-14 text-center">
             <p className="font-semibold text-white">We couldn&apos;t load your bookings</p>

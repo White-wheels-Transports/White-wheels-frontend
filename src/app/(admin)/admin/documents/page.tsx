@@ -25,6 +25,7 @@ import {
 } from '@/lib/api/documents';
 import { INVOICE_TONE, RECEIPT_TONE, StatusPill } from '@/components/booking/DocumentsCard';
 import { CellMain, CellSub, Table, TableCard, TableMessage, TablePager, TableSkeleton, TBody, Td, Th, THead, Tr } from '@/components/ui/DataTable';
+import { Select } from '@/components/ui/Select';
 import { formatCurrency } from '@/lib/utils';
 
 const naira = (kobo: number) => formatCurrency(kobo / 100);
@@ -103,7 +104,7 @@ function SearchBar({ value, onChange, placeholder, children }: { value: string; 
   );
 }
 
-const selectClass = 'rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-white';
+const selectClass = 'h-[42px] w-48';
 
 function useDownload() {
   const [busy, setBusy] = useState<string | null>(null);
@@ -141,15 +142,20 @@ function Receipts() {
   return (
     <section className="space-y-3">
       <SearchBar value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Receipt no, booking or payment reference, customer name, email or phone">
-        <select value={status} onChange={(e) => { setStatus(e.target.value as ReceiptStatus | ''); setPage(1); }} className={selectClass}>
-          <option value="">All payments</option>
-          <option value="part_payment">Part payment</option>
-          <option value="paid_in_full">Paid in full</option>
-        </select>
-        <select value={emailStatus} onChange={(e) => { setEmailStatus(e.target.value as EmailStatus | ''); setPage(1); }} className={selectClass}>
-          <option value="">Any email status</option>
-          {(Object.keys(EMAIL_STATUS_LABEL) as EmailStatus[]).map((s) => <option key={s} value={s}>{EMAIL_STATUS_LABEL[s]}</option>)}
-        </select>
+        <Select
+          ariaLabel="Payment"
+          value={status}
+          onChange={(v) => { setStatus(v); setPage(1); }}
+          className={selectClass}
+          options={[{ value: '' as const, label: 'All payments' }, { value: 'part_payment' as const, label: 'Part payment' }, { value: 'paid_in_full' as const, label: 'Paid in full' }]}
+        />
+        <Select
+          ariaLabel="Email status"
+          value={emailStatus}
+          onChange={(v) => { setEmailStatus(v); setPage(1); }}
+          className={selectClass}
+          options={[{ value: '' as const, label: 'Any email status' }, ...(Object.keys(EMAIL_STATUS_LABEL) as EmailStatus[]).map((s) => ({ value: s, label: EMAIL_STATUS_LABEL[s] }))]}
+        />
       </SearchBar>
 
       {list.isError ? (
@@ -240,10 +246,13 @@ function Invoices() {
   return (
     <section className="space-y-3">
       <SearchBar value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Invoice no (INV-0001), booking reference, customer name, email or phone">
-        <select value={status} onChange={(e) => { setStatus(e.target.value as InvoiceStatus | ''); setPage(1); }} className={selectClass}>
-          <option value="">All invoices</option>
-          {(Object.keys(INVOICE_STATUS_LABEL) as InvoiceStatus[]).map((s) => <option key={s} value={s}>{INVOICE_STATUS_LABEL[s]}</option>)}
-        </select>
+        <Select
+          ariaLabel="Invoice status"
+          value={status}
+          onChange={(v) => { setStatus(v); setPage(1); }}
+          className={selectClass}
+          options={[{ value: '' as const, label: 'All invoices' }, ...(Object.keys(INVOICE_STATUS_LABEL) as InvoiceStatus[]).map((s) => ({ value: s, label: INVOICE_STATUS_LABEL[s] }))]}
+        />
       </SearchBar>
       {list.isError ? (
         <p className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm text-red-200">{extractApiError(list.error)}</p>
@@ -316,7 +325,23 @@ function Jobs() {
     onError: (error) => toast.error(extractApiError(error)),
   });
 
-  if (jobs.isPending) return <div className="h-40 animate-pulse rounded-2xl bg-surface" />;
+  if (jobs.isPending) {
+    return (
+      <section role="status" aria-label="Loading background tasks" className="space-y-3">
+        <div className="h-3 w-3/4 animate-pulse rounded bg-surface-raised/70" />
+        {[0, 1].map((i) => (
+          <div key={i} className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
+            <div className="flex-1 space-y-2">
+              <div className="h-4 w-40 animate-pulse rounded bg-surface-raised" />
+              <div className="h-3 w-2/3 animate-pulse rounded bg-surface-raised" />
+              <div className="h-2.5 w-48 animate-pulse rounded bg-surface-raised/70" />
+            </div>
+            <div className="h-8 w-24 animate-pulse rounded-lg bg-surface-raised" />
+          </div>
+        ))}
+      </section>
+    );
+  }
   if (jobs.isError) return <p className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm text-red-200">{extractApiError(jobs.error)}</p>;
   const { items, counts } = jobs.data;
 
