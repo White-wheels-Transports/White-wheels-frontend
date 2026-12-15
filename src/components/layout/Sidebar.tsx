@@ -46,7 +46,7 @@ export function Sidebar({ onClose, collapsed = false }: { onClose?: () => void; 
       </div>
 
       {/* Nav */}
-      <nav aria-label="Passenger navigation" className={`scrollbar-hidden min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain py-5 ${collapsed ? 'px-2' : 'px-3'}`}>
+      <nav aria-label="Passenger navigation" className={`min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain py-5 ${collapsed ? 'px-2' : 'px-3'}`}>
         {!collapsed && <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">Your workspace</p>}
         {navItems.map(({ label, href, icon: Icon }) => {
           const active = exactActiveHref

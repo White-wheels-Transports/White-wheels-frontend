@@ -90,7 +90,7 @@ function AdminNavigation({
     document.querySelector('nav[aria-label="Admin navigation"] [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
   }, [pathname]);
   return (
-    <nav aria-label="Admin navigation" className={`scrollbar-hidden min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain py-5 ${collapsed ? 'px-2' : 'px-3'}`}>
+    <nav aria-label="Admin navigation" className={`min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain py-5 ${collapsed ? 'px-2' : 'px-3'}`}>
       {!collapsed && <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">Workspace</p>}
       {ADMIN_NAV.filter(({ href }) => (
         (href !== '/admin/users' || canManageUsers) &&
