@@ -70,6 +70,7 @@ function Steps({ current }: { current: number }) {
 }
 
 function Step1() {
+  const router = useRouter();
   const { bookingType, tripType, setField } = useBookingStore();
   return (
     <div className="space-y-6">
@@ -79,7 +80,7 @@ function Step1() {
           { type: 'ride' as const, icon: Car, label: 'Book a Ride', description: 'Transport for you and your group' },
           { type: 'courier' as const, icon: Package, label: 'Send a Parcel', description: 'Door-to-door parcel delivery' },
         ].map(({ type, icon: Icon, label, description }) => (
-          <button key={type} type="button" onClick={() => setField('bookingType', type)} className={`rounded-2xl border-2 p-6 text-left transition-all ${
+          <button key={type} type="button" onClick={() => (type === 'courier' ? router.push(ROUTES.COURIER) : setField('bookingType', type))} className={`rounded-2xl border-2 p-6 text-left transition-all ${
             bookingType === type ? 'border-gold bg-gold/10' : 'border-border bg-surface hover:border-gold/40'
           }`}>
             <Icon size={28} className={bookingType === type ? 'text-gold' : 'text-gray-400'} />
@@ -124,16 +125,6 @@ function Step2() {
   });
   // useQueries keeps the order of `types.data`.
   const rateFor = (slug: string) => rates[(types.data ?? []).findIndex((t) => t.slug === slug)]?.data;
-
-  if (bookingType === 'courier') {
-    return (
-      <div className="rounded-2xl border border-gold/20 bg-gold/5 p-6">
-        <Package size={26} className="text-gold" />
-        <h2 className="mt-3 text-xl font-bold text-white">Courier details are collected separately</h2>
-        <p className="mt-2 text-sm leading-6 text-gray-400">Continue to the parcel request form to provide recipient contact details and parcel size. Courier pricing and payment are not live yet.</p>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -205,7 +196,6 @@ function Step2() {
 
 function Step3() {
   const {
-    bookingType,
     tripType,
     pickupLocation,
     dropoffLocation,
@@ -216,10 +206,6 @@ function Step3() {
     setField,
   } = useBookingStore();
   const states = useQuery({ queryKey: ['nigerian-states'], queryFn: listStates });
-
-  if (bookingType === 'courier') {
-    return <div className="rounded-2xl border border-border bg-surface p-6 text-sm leading-6 text-gray-400">Use the parcel form to add pickup and delivery addresses, recipient contact details, parcel size and instructions.</div>;
-  }
 
   return (
     <div className="space-y-5">
@@ -299,10 +285,6 @@ function Step4() {
   const allAvailable = availabilityChecks.every((check) => check.data?.available);
   const states = useQuery({ queryKey: ['nigerian-states'], queryFn: listStates });
   const stateName = (slug: string) => states.data?.find((item) => item.slug === slug)?.name ?? slug;
-
-  if (bookingType === 'courier') {
-    return <div className="space-y-4"><h2 className="text-xl font-bold text-white">Continue to parcel request</h2><p className="rounded-xl border border-gold/20 bg-gold/5 p-4 text-sm leading-6 text-gray-300">The courier form collects recipient details and parcel size. Courier pricing and payment are not available yet.</p></div>;
-  }
 
   const estimateData: PriceEstimate | undefined = estimate.data;
   const rows = [
@@ -406,14 +388,12 @@ export default function NewBookingPage() {
   const types = useQuery({ queryKey: ['vehicle-types', 'public'], queryFn: listVehicleTypes });
 
   function canProceed() {
-    if (step === 1) return Boolean(bookingType && (bookingType === 'courier' || tripType));
+    if (step === 1) return Boolean(bookingType && tripType);
     if (step === 2) {
-      if (bookingType === 'courier') return true;
       if (groupSize < 1 || groupSize > maxPassengers) return false;
       return isFleetValid(types.data ?? [], fleet, groupSize);
     }
     if (step === 3) {
-      if (bookingType === 'courier') return true;
       return Boolean(
         originState &&
         destinationState &&
@@ -427,10 +407,6 @@ export default function NewBookingPage() {
   }
 
   async function submit() {
-    if (bookingType === 'courier') {
-      router.push(ROUTES.COURIER);
-      return;
-    }
     const lines = fleetLines(fleet, types.data);
     if (!lines.length || !tripType || !pickupDate || !originState || !destinationState) return;
     try {
@@ -475,7 +451,7 @@ export default function NewBookingPage() {
         <div className="mt-8 flex gap-3 border-t border-border pt-6">
           {step > 1 && <button type="button" onClick={prevStep} className="flex items-center gap-2 rounded-xl border border-border px-5 py-2.5 text-sm font-medium text-gray-300 hover:border-gray-500 hover:text-white"><ChevronLeft size={16} /> Back</button>}
           <button type="button" onClick={step === 4 ? submit : nextStep} disabled={!canProceed() || isSubmitting} className="ml-auto flex items-center gap-2 rounded-xl bg-gold px-6 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-yellow-400 disabled:cursor-not-allowed disabled:opacity-40">
-            {isSubmitting ? 'Saving request…' : step === 4 ? (bookingType === 'courier' ? 'Open courier form' : 'Save trip request') : 'Continue'} <ChevronRight size={16} />
+            {isSubmitting ? 'Saving request…' : step === 4 ? 'Save trip request' : 'Continue'} <ChevronRight size={16} />
           </button>
         </div>
       </div>

@@ -15,6 +15,7 @@ import {
   INVOICE_STATUS_LABEL,
   JOB_LABEL,
   listJobs,
+  RECEIPT_STATUS_LABEL,
   resendReceipt,
   retryJob,
   searchInvoices,
@@ -147,7 +148,7 @@ function Receipts() {
           value={status}
           onChange={(v) => { setStatus(v); setPage(1); }}
           className={selectClass}
-          options={[{ value: '' as const, label: 'All payments' }, { value: 'part_payment' as const, label: 'Part payment' }, { value: 'paid_in_full' as const, label: 'Paid in full' }]}
+          options={[{ value: '' as const, label: 'All receipts' }, { value: 'part_payment' as const, label: 'Part payment' }, { value: 'paid_in_full' as const, label: 'Paid in full' }, { value: 'refund' as const, label: 'Refunds' }]}
         />
         <Select
           ariaLabel="Email status"
@@ -186,7 +187,7 @@ function Receipts() {
                     </Td>
                     <Td>
                       <Link href={`/admin/bookings/${r.bookingId}`} className="whitespace-nowrap font-semibold text-gold hover:underline">{r.bookingReference}</Link>
-                      <div className="mt-1"><StatusPill tone={RECEIPT_TONE[r.status]}>{r.status === 'part_payment' ? 'Part payment' : 'Paid in full'}</StatusPill></div>
+                      <div className="mt-1"><StatusPill tone={RECEIPT_TONE[r.status]}>{RECEIPT_STATUS_LABEL[r.status]}</StatusPill></div>
                     </Td>
                     <Td className="max-w-[15rem]">
                       <p className="truncate font-medium text-white">{r.customer.name}</p>
@@ -197,7 +198,9 @@ function Receipts() {
                       <CellSub title={r.method}>{r.method}</CellSub>
                     </Td>
                     <Td align="right">
-                      {r.balanceKobo === 0 ? (
+                      {r.status === 'refund' ? (
+                        <p className="whitespace-nowrap font-semibold text-sky-300">Refunded</p>
+                      ) : r.balanceKobo === 0 ? (
                         <p className="whitespace-nowrap font-semibold text-emerald-300">Settled</p>
                       ) : (
                         <CellMain className="tabular-nums">{naira(r.balanceKobo)}</CellMain>

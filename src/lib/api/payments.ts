@@ -1,5 +1,6 @@
 import { apiClient } from './client';
-import type { Booking } from '@/types/booking';
+import type { Paginated } from './documents';
+import type { Booking, BookingType } from '@/types/booking';
 
 export interface PaymentRecord {
   id: string;
@@ -34,6 +35,18 @@ export async function listBookingPayments(id: string): Promise<{ payments: Payme
   const { data } = await apiClient.get<{ data: { payments: PaymentRecord[]; refunds: RefundRecord[] } }>(
     `/api/v1/bookings/${id}/payments`,
   );
+  return data.data;
+}
+
+/** One successful payment in the customer's history, with the order it paid for. */
+export interface MyPayment extends PaymentRecord {
+  bookingId: string;
+  bookingReference: string;
+  serviceType: BookingType;
+}
+
+export async function listMyPayments(page = 1, limit = 5): Promise<Paginated<MyPayment>> {
+  const { data } = await apiClient.get<{ data: Paginated<MyPayment> }>('/api/v1/payments/mine', { params: { page, limit } });
   return data.data;
 }
 

@@ -21,7 +21,7 @@ export interface AuditLine {
   /** Plain-English description, e.g. "Sola assigned Musa (LND 123 AB) to booking WW-…". */
   sentence: string;
   actor: { id: string; name: string } | null;
-  booking: { id: string; reference: string } | null;
+  booking: { id: string; reference: string; serviceType: 'ride' | 'courier' } | null;
   metadata: Record<string, unknown>;
   createdAt: string;
 }

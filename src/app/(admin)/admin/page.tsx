@@ -208,9 +208,9 @@ export default function AdminOverviewPage() {
                   <Link href={`/admin/bookings/${booking.id}`} className="flex items-center justify-between gap-3">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold text-white">{booking.reference} · {booking.route}</span>
-                      <span className="mt-1 block truncate text-xs text-gray-500">{booking.customer} · {fleetLabel(booking.vehicles, booking.vehicleType ?? 'Vehicle pending')} · {formatDate(booking.pickupDate)}</span>
+                      <span className="mt-1 block truncate text-xs text-gray-500">{booking.customer} · {booking.type === 'courier' ? 'Courier' : fleetLabel(booking.vehicles, booking.vehicleType ?? 'Vehicle pending')} · {formatDate(booking.pickupDate)}</span>
                     </span>
-                    <BookingStatusPill status={booking.status} />
+                    <BookingStatusPill status={booking.status} courier={booking.type === 'courier'} />
                   </Link>
                 </li>
               ))}

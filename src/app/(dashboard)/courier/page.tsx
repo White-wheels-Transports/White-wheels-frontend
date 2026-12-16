@@ -14,9 +14,11 @@ import {
   listCourierRequests,
   toE164,
   type CourierRequest,
-  type ParcelSize,
 } from '@/lib/api/courier';
-import { formatCurrency } from '@/lib/utils';
+import { PARCEL_SIZE_LABEL, type ParcelSize } from '@/types/booking';
+import { DateTimePicker } from '@/components/ui/DateTimePicker';
+import { dateKey } from '@/components/ui/calendar';
+import { formatCurrency, formatDateTime } from '@/lib/utils';
 
 /** Where a request stands, as a pill, and the one thing the customer can do next. */
 function RequestState({ request }: { request: CourierRequest }) {
@@ -29,7 +31,7 @@ function RequestState({ request }: { request: CourierRequest }) {
       </span>
     );
   }
-  return <BookingStatusPill status={pay.status} />;
+  return <BookingStatusPill status={pay.status} courier />;
 }
 
 function RequestAction({ request }: { request: CourierRequest }) {
@@ -53,8 +55,6 @@ function RequestAction({ request }: { request: CourierRequest }) {
   );
 }
 
-const SIZE_LABEL: Record<ParcelSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
-
 const SIZES: { id: ParcelSize; label: string; desc: string; icon: typeof Mail }[] = [
   { id: 'small', label: 'Small', desc: 'Envelopes, keys, documents', icon: Mail },
   { id: 'medium', label: 'Medium', desc: 'Shoebox, small electronics', icon: Package },
@@ -73,7 +73,7 @@ function StepHeading({ n, title, hint }: { n: number; title: string; hint: strin
   );
 }
 
-const EMPTY_FORM = { pickup: '', dropoff: '', recipientName: '', recipientPhone: '', description: '' };
+const EMPTY_FORM = { pickup: '', dropoff: '', recipientName: '', recipientPhone: '', description: '', pickupAt: '' };
 
 type FormErrors = Partial<Record<keyof typeof EMPTY_FORM, string>>;
 
@@ -85,6 +85,8 @@ function validate(form: typeof EMPTY_FORM): FormErrors {
   if (form.recipientName.trim().length < 2) errors.recipientName = "Enter the recipient's name";
   if (!toE164(form.recipientPhone)) errors.recipientPhone = 'Enter a valid number, e.g. 0801 234 5678';
   if (form.description.trim().length < 3) errors.description = "Tell us what you're sending";
+  if (!form.pickupAt) errors.pickupAt = 'Choose when we should collect it';
+  else if (new Date(form.pickupAt).getTime() <= Date.now()) errors.pickupAt = 'Choose a time in the future';
   return errors;
 }
 
@@ -122,13 +124,17 @@ export default function CourierPage() {
       sizeCategory: size,
       recipientName: form.recipientName.trim(),
       recipientPhone: toE164(form.recipientPhone)!,
+      pickupAt: new Date(form.pickupAt).toISOString(),
     });
   };
 
-  const set = (key: keyof typeof EMPTY_FORM) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    setForm({ ...form, [key]: e.target.value });
+  const setValue = (key: keyof typeof EMPTY_FORM, value: string) => {
+    setForm({ ...form, [key]: value });
     if (errors[key]) setErrors({ ...errors, [key]: undefined });
   };
+  const set = (key: keyof typeof EMPTY_FORM) => (e: React.ChangeEvent<HTMLInputElement>) => setValue(key, e.target.value);
+  const now = new Date();
+  const earliest = `${dateKey(now)}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
   const items = requests.data?.items ?? [];
 
@@ -204,8 +210,10 @@ export default function CourierPage() {
                   <RequestState request={r} />
                 </div>
                 <p className="text-xs leading-5 text-gray-500">
-                  {r.goodsDescription} · {SIZE_LABEL[r.sizeCategory] ?? r.sizeCategory} · to {r.recipientName} ·{' '}
-                  {new Date(r.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                  {r.goodsDescription} · {PARCEL_SIZE_LABEL[r.sizeCategory] ?? r.sizeCategory} · to {r.recipientName}
+                </p>
+                <p className="flex items-center gap-1.5 text-xs text-gray-400">
+                  <Clock3 size={13} className="text-gold" /> Pickup {formatDateTime(r.pickupAt, 'time not set')}
                 </p>
                 <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3">
                   <span className="whitespace-nowrap text-sm font-semibold text-white">{r.payment ? formatCurrency(r.payment.totalKobo / 100) : 'Price to come'}</span>
@@ -231,15 +239,20 @@ export default function CourierPage() {
           </div>
 
           <div className="space-y-4 border-t border-border pt-5">
-            <StepHeading n={1} title="Where is it going?" hint="Full addresses help the rider find you." />
+            <StepHeading n={1} title="Where and when?" hint="Full addresses help the driver find you." />
             <Input label="Pickup address *" placeholder="e.g. 14 Adeola Odeku St, Victoria Island, Lagos"
               value={form.pickup} onChange={set('pickup')} error={errors.pickup} />
             <Input label="Delivery address *" placeholder="e.g. Bodija, Ibadan, Oyo State"
               value={form.dropoff} onChange={set('dropoff')} error={errors.dropoff} />
+            <div>
+              <DateTimePicker label="Pickup date and time *" value={form.pickupAt || null} minValue={earliest}
+                onChange={(value) => setValue('pickupAt', value ?? '')} />
+              {errors.pickupAt && <p role="alert" className="mt-1.5 text-xs text-red-400">{errors.pickupAt}</p>}
+            </div>
           </div>
 
           <div className="space-y-4 border-t border-border pt-5">
-            <StepHeading n={2} title="Who receives it?" hint="The rider may call this number on delivery." />
+            <StepHeading n={2} title="Who receives it?" hint="The driver may call this number on delivery." />
             <div className="grid gap-4 sm:grid-cols-2">
               <Input label="Recipient's name *" placeholder="Full name"
                 value={form.recipientName} onChange={set('recipientName')} error={errors.recipientName} />
@@ -285,7 +298,7 @@ export default function CourierPage() {
           <div className="rounded-2xl border border-border bg-surface p-5">
             <h3 className="font-semibold text-white">Good to know</h3>
             <ul className="mt-3 space-y-3 text-xs leading-5 text-gray-400">
-              <li className="flex gap-2"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-gold" /> Each parcel gets a booking under My bookings, with a receipt for every payment.</li>
+              <li className="flex gap-2"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-gold" /> Each parcel gets its own courier order under My bookings. Pay in full or half, with a receipt for every payment.</li>
               <li className="flex gap-2"><MessageCircle size={15} className="mt-0.5 shrink-0 text-gold" /> Questions? Use the chat button; our team replies there.</li>
             </ul>
           </div>

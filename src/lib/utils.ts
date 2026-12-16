@@ -14,6 +14,13 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
+/** "16 Dec 2026, 09:30" in Lagos time, or `fallback` when there is no valid date. */
+export function formatDateTime(value?: string | null, fallback = 'Not provided'): string {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return fallback;
+  return new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' }).format(date);
+}
+
 /** ₦1.2M, ₦476.5K: short naira for axes and tight spaces. */
 export function formatNairaCompact(amount: number, digits = 2): string {
   return new Intl.NumberFormat('en-NG', {

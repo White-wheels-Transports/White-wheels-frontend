@@ -1,6 +1,7 @@
 import { apiClient } from './client';
 
-export type ReceiptStatus = 'part_payment' | 'paid_in_full';
+/** `refund`: a refund receipt (money sent back to the customer). */
+export type ReceiptStatus = 'part_payment' | 'paid_in_full' | 'refund';
 export type InvoiceStatus = 'unpaid' | 'part_paid' | 'paid' | 'cancelled';
 export type EmailStatus = 'pending' | 'sent' | 'no_email' | 'failed';
 
@@ -26,6 +27,8 @@ export interface Receipt {
   method: string;
   paidAt: string;
   status: ReceiptStatus;
+  /** Refund receipts only: everything refunded on the booking so far. */
+  refundedToDateKobo: number;
   /** The PDF has been drawn (a fresh receipt takes a few seconds). */
   ready: boolean;
   email: { status: EmailStatus; to: string | null; sentAt: string | null; lastError: string | null; sends: number };
@@ -176,6 +179,7 @@ const clean = (q: object) => Object.fromEntries(Object.entries(q).filter(([, v])
 export const RECEIPT_STATUS_LABEL: Record<ReceiptStatus, string> = {
   part_payment: 'Part payment',
   paid_in_full: 'Paid in full',
+  refund: 'Refund',
 };
 export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
   unpaid: 'Unpaid',
@@ -194,10 +198,11 @@ export const JOB_LABEL: Record<string, string> = {
   'receipt.email': 'Email receipt',
   'invoice.sync': 'Update invoice',
   'balance.reminder': 'Balance reminder email',
-  'refund.processed': 'Refund sent email',
+  'refund.processed': 'Refund notice and receipt',
   'assignment.notify': 'Driver details to customer',
   'assignments.release': 'Free drivers and vehicles',
   'chat.handover': 'Hand paid customer to staff chat',
+  'chat.note': 'Note in the customer chat',
   'chat.queue-alert': 'Customer waiting alert',
   'notification.deliver': 'Notification bell update',
 };

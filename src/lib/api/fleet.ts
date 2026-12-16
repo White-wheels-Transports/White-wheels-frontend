@@ -66,6 +66,7 @@ export interface AssignmentConflict {
   resource: 'driver' | 'vehicle';
   bookingId: string;
   bookingReference: string;
+  serviceType: 'ride' | 'courier';
   pickupAt: string;
   windowStart: string;
   windowEnd: string;

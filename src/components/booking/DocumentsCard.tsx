@@ -14,6 +14,7 @@ import {
   getAdminBookingDocuments,
   getBookingDocuments,
   INVOICE_STATUS_LABEL,
+  RECEIPT_STATUS_LABEL,
   resendReceipt,
   type Invoice,
   type Receipt,
@@ -28,6 +29,7 @@ const when = (iso: string) =>
 export const RECEIPT_TONE: Record<Receipt['status'], string> = {
   part_payment: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
   paid_in_full: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+  refund: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
 };
 export const INVOICE_TONE: Record<Invoice['status'], string> = {
   unpaid: 'border-white/20 bg-white/5 text-gray-300',
@@ -128,15 +130,16 @@ export function DocumentsCard({ bookingId, asStaff = false }: { bookingId: strin
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
                   <ReceiptIcon size={15} className="text-gold" />
-                  Receipt {r.number}
-                  <StatusPill tone={RECEIPT_TONE[r.status]}>{r.status === 'part_payment' ? 'Part payment' : 'Paid in full'}</StatusPill>
+                  {r.status === 'refund' ? 'Refund receipt' : 'Receipt'} {r.number}
+                  <StatusPill tone={RECEIPT_TONE[r.status]}>{RECEIPT_STATUS_LABEL[r.status]}</StatusPill>
                 </p>
                 <p className="mt-1 text-xs text-gray-400">
-                  Paid {naira(r.amountKobo)} on {when(r.paidAt)} · {r.method}
+                  {r.status === 'refund' ? 'Refunded' : 'Paid'} {naira(r.amountKobo)} on {when(r.paidAt)} · {r.method}
                 </p>
                 <p className="mt-0.5 text-xs text-gray-500">
-                  Paid so far {naira(r.paidToDateKobo)} of {naira(r.totalKobo)}
-                  {r.balanceKobo > 0 ? ` · Balance ${naira(r.balanceKobo)}` : ''}
+                  {r.status === 'refund'
+                    ? `Refunded so far ${naira(r.refundedToDateKobo)} of ${naira(r.paidToDateKobo)} paid`
+                    : `Paid so far ${naira(r.paidToDateKobo)} of ${naira(r.totalKobo)}${r.balanceKobo > 0 ? ` · Balance ${naira(r.balanceKobo)}` : ''}`}
                 </p>
                 <p className={`mt-1 flex items-center gap-1.5 text-[11px] ${r.email.status === 'failed' ? 'text-red-300' : 'text-gray-500'}`}>
                   <Mail size={12} />

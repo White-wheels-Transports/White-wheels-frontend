@@ -10,6 +10,9 @@ import {
   CalendarDays,
   ExternalLink,
   MapPin,
+  Package,
+  Phone,
+  UserRound,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
@@ -32,13 +35,13 @@ import {
 } from '@/lib/api/payments';
 import type { PayChoice } from '@/components/booking/PayPanel';
 import { listStates } from '@/lib/api/pricing';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, formatDateTime } from '@/lib/utils';
 import { fleetLabel } from '@/lib/fleet';
-import { needsReturnDate } from '@/types/booking';
+import { needsReturnDate, PARCEL_SIZE_LABEL } from '@/types/booking';
 import { NextStep } from '@/components/booking/NextStep';
 import { DocumentsCard } from '@/components/booking/DocumentsCard';
 import { BookingChatCard } from '@/components/booking/BookingChatCard';
-import { DriverCard } from '@/components/booking/DriverCard';
+import { DriverCard, useBookingDriver } from '@/components/booking/DriverCard';
 import { DraftIssues } from '@/components/booking/DraftIssues';
 import { FleetPicker, isFleetValid } from '@/components/booking/FleetPicker';
 import { fleetLines, selectionFromVehicles, toVehiclesInput, type FleetSelection } from '@/lib/fleet';
@@ -53,12 +56,6 @@ function localDateTime(value?: string | null) {
   return adjusted.toISOString().slice(0, 16);
 }
 
-function formatDate(value?: string | null) {
-  if (!value) return 'Not provided';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Not provided';
-  return new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' }).format(date);
-}
 
 export default function BookingDetailPage() {
   const params = useParams<{ id: string }>();
@@ -107,6 +104,7 @@ export default function BookingDetailPage() {
     queryFn: listVehicleTypes,
     enabled: booking?.status === 'draft',
   });
+  const driver = useBookingDriver(id, booking?.status ?? '');
   const [fleet, setFleet] = useState<FleetSelection>({});
   useEffect(() => {
     if (booking?.vehicles) setFleet(selectionFromVehicles(booking.vehicles));
@@ -226,40 +224,63 @@ export default function BookingDetailPage() {
   }
 
   const isDraft = booking.status === 'draft';
-  // Courier bookings are priced by our team (no quote, no vehicles) and paid in full.
+  // Courier orders are priced by our team: no quote, no vehicle choice.
   const isCourier = booking.type === 'courier';
+  const noun = isCourier ? 'courier order' : 'booking';
   const mayCancel = ['draft', 'pending_payment', 'partially_paid', 'confirmed'].includes(booking.status);
-  // Same rule as the API: deposits need the pickup far enough away, and courier is paid in full.
+  // Same rule as the API: deposits need the pickup far enough away.
   const depositAllowed =
-    !isCourier &&
     booking.amountPaid === 0 &&
     Boolean(booking.pickupDate) &&
     new Date(booking.pickupDate!).getTime() - Date.now() >
       (payOptions.data?.balanceDueHoursBeforePickup ?? Infinity) * 3_600_000;
   // Tell the customer why half payment is off for this booking instead of hiding it.
   const depositNote =
-    isCourier || booking.amountPaid > 0
+    booking.amountPaid > 0
       ? null
       : !booking.pickupDate
         ? 'Available once your pickup date is set'
         : depositAllowed
           ? null
-          : `Pickup is within ${payOptions.data?.balanceDueHoursBeforePickup ?? 48} hours, so this booking is paid in full`;
+          : `Pickup is within ${payOptions.data?.balanceDueHoursBeforePickup ?? 48} hours, so this ${noun} is paid in full`;
   const stateLabel = (slug?: string | null) => states.data?.find((item) => item.slug === slug)?.name ?? slug ?? 'Not set';
 
-  const tripCard = (
+  const parcel = booking.courier;
+  const tripCard = isCourier ? (
+    <article id="draft-trip" className="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><Package size={18} /></span>
+        <div><h2 className="font-bold text-white">Parcel delivery</h2><p className="mt-1 text-xs text-gray-500">What we collect, where it goes and who receives it</p></div>
+      </div>
+      <div className="mt-5 space-y-3">
+        <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-emerald-400" />Pickup · {booking.pickupLocation || 'Not provided'}</p>
+        <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-gold" />Delivery · {booking.dropoffLocation || 'Not provided'}</p>
+        <p className="flex gap-2 text-sm text-gray-300"><CalendarDays size={15} className="shrink-0 text-gold" />Pickup {formatDateTime(booking.pickupDate, 'time to be confirmed')}</p>
+      </div>
+      {parcel && (
+        <dl className="mt-5 grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <dt className="text-xs text-gray-500">Parcel</dt>
+            <dd className="mt-0.5 text-white">{parcel.goodsDescription} <span className="text-gray-400">· {PARCEL_SIZE_LABEL[parcel.sizeCategory] ?? parcel.sizeCategory}</span></dd>
+          </div>
+          <div>
+            <dt className="text-xs text-gray-500">Receiver</dt>
+            <dd className="mt-0.5 flex items-center gap-1.5 text-white"><UserRound size={14} className="shrink-0 text-gold" />{parcel.recipientName}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-gray-500">Receiver&apos;s phone</dt>
+            <dd className="mt-0.5"><a href={`tel:${parcel.recipientPhone}`} className="inline-flex items-center gap-1.5 text-gold hover:underline"><Phone size={14} className="shrink-0" />{parcel.recipientPhone}</a></dd>
+          </div>
+        </dl>
+      )}
+    </article>
+  ) : (
     <article id="draft-trip" className="scroll-mt-24 rounded-2xl border border-border bg-surface p-5 sm:p-6">
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><MapPin size={18} /></span>
         <div><h2 className="font-bold text-white">Trip requirements</h2><p className="mt-1 text-xs text-gray-500">Pickup, destination and travel schedule</p></div>
       </div>
-      {isCourier ? (
-        <div className="mt-5 space-y-3">
-          <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-emerald-400" />Pickup · {booking.pickupLocation || 'Not provided'}</p>
-          <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-gold" />Delivery · {booking.dropoffLocation || 'Not provided'}</p>
-          <Link href="/courier" className="inline-flex text-xs font-semibold text-gold hover:underline">Parcel and recipient details</Link>
-        </div>
-      ) : isDraft ? (
+      {isDraft ? (
         <form onSubmit={(event) => { event.preventDefault(); update.mutate(); }} className="mt-5 grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-xs text-gray-400">Pickup state<StateSelect required value={form.originState} onChange={(originState) => setForm((value) => ({ ...value, originState }))} options={states.data?.filter((item) => item.canBeOrigin) ?? []} placeholder="Select state" ariaLabel="Pickup state" disabled={states.isPending} className="mt-1.5 rounded-lg bg-surface-raised" /></label>
           <label className="text-xs text-gray-400 lg:col-span-3">Pickup address<input required minLength={3} maxLength={300} value={form.pickupLocation} onChange={(event) => setForm((value) => ({ ...value, pickupLocation: event.target.value }))} className="mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-white" /></label>
@@ -274,7 +295,7 @@ export default function BookingDetailPage() {
         <div className="mt-5 space-y-3">
           <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-emerald-400" />{stateLabel(booking.originState)} · {booking.pickupLocation || 'Pickup not provided'}</p>
           <p className="flex gap-2 text-sm text-white"><MapPin size={15} className="mt-0.5 shrink-0 text-gold" />{stateLabel(booking.destinationState)} · {booking.dropoffLocation || 'Destination not provided'}</p>
-          <p className="flex gap-2 text-sm text-gray-300"><CalendarDays size={15} className="text-gold" />{formatDate(booking.pickupDate)}{booking.returnDate ? ` · Return ${formatDate(booking.returnDate)}` : ''}</p>
+          <p className="flex gap-2 text-sm text-gray-300"><CalendarDays size={15} className="text-gold" />{formatDateTime(booking.pickupDate)}{booking.returnDate ? ` · Return ${formatDateTime(booking.returnDate)}` : ''}</p>
           <p className="flex gap-2 text-sm text-gray-300"><Users size={15} className="text-gold" />{booking.groupSize ?? '—'} passengers · {fleetLabel(booking.vehicles, booking.vehicleType?.name ?? 'Vehicle pending')}</p>
         </div>
       )}
@@ -305,7 +326,7 @@ export default function BookingDetailPage() {
         <>
           <ul className="mt-4 divide-y divide-border">{booking.quote.lineItems.map((item, index) => <li key={`${item.code}-${index}`} className="flex justify-between gap-3 py-3 text-sm"><span className="text-gray-400">{item.label}</span><span className="font-semibold text-white">{formatCurrency(item.amountKobo / 100)}</span></li>)}</ul>
           <div className="flex justify-between border-t border-border pt-4 font-bold text-white"><span>Total</span><span>{formatCurrency(booking.quote.totalKobo / 100)}</span></div>
-          {booking.quote.lockedUntil && (isDraft || booking.status === 'pending_payment') && <p className="mt-2 text-xs text-gray-500">Price held until {formatDate(booking.quote.lockedUntil)}</p>}
+          {booking.quote.lockedUntil && (isDraft || booking.status === 'pending_payment') && <p className="mt-2 text-xs text-gray-500">Price held until {formatDateTime(booking.quote.lockedUntil)}</p>}
         </>
       ) : isCourier ? (
         <div className="mt-4 flex justify-between border-t border-border pt-4 font-bold text-white"><span>Delivery</span><span>{formatCurrency(booking.totalAmount / 100)}</span></div>
@@ -350,11 +371,11 @@ export default function BookingDetailPage() {
   );
   const manageCard = (
     <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-      <h2 className="font-bold text-white">Manage this booking</h2>
+      <h2 className="font-bold text-white">Manage this {noun}</h2>
       <div className="mt-4 flex flex-wrap gap-2">
         {booking.status === 'pending_payment' && !isCourier && <button type="button" onClick={() => reopen.mutate()} disabled={reopen.isPending} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white"><RotateCcw size={13} /> Reopen draft</button>}
         {booking.status !== 'draft' && !isCourier && <button type="button" onClick={() => rebook.mutate()} disabled={rebook.isPending} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-white"><ExternalLink size={13} /> Book this trip again</button>}
-        {mayCancel && <button type="button" onClick={() => { setShowRefund(false); preview.mutate(); }} disabled={preview.isPending} className="rounded-lg border border-red-400/20 px-3 py-2 text-xs font-semibold text-red-200">{preview.isPending ? 'Checking refund…' : 'Cancel booking'}</button>}
+        {mayCancel && <button type="button" onClick={() => { setShowRefund(false); preview.mutate(); }} disabled={preview.isPending} className="rounded-lg border border-red-400/20 px-3 py-2 text-xs font-semibold text-red-200">{preview.isPending ? 'Checking refund…' : `Cancel ${noun}`}</button>}
       </div>
       {showRefund && preview.data && (
         <div className="mt-4 rounded-xl border border-orange-300/20 bg-orange-300/5 p-4">
@@ -363,7 +384,7 @@ export default function BookingDetailPage() {
           {preview.data.nonRefundableKobo > 0 && <p className="mt-1 text-xs text-gray-500">Non-refundable: {formatCurrency(preview.data.nonRefundableKobo / 100)}</p>}
           <div className="mt-3 flex gap-2">
             <button type="button" onClick={() => cancel.mutate()} disabled={cancel.isPending} className="rounded-lg bg-red-500 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{cancel.isPending ? 'Cancelling…' : 'Confirm cancellation'}</button>
-            <button type="button" onClick={() => setShowRefund(false)} className="rounded-lg border border-border px-3 py-2 text-xs text-gray-300">Keep booking</button>
+            <button type="button" onClick={() => setShowRefund(false)} className="rounded-lg border border-border px-3 py-2 text-xs text-gray-300">Keep {noun}</button>
           </div>
         </div>
       )}
@@ -378,12 +399,12 @@ export default function BookingDetailPage() {
       <Link href="/bookings" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-400 hover:text-gold"><ArrowLeft size={16} /> My bookings</Link>
       <section className="flex flex-col gap-5 rounded-3xl border border-border bg-surface p-6 sm:flex-row sm:items-start sm:justify-between sm:p-8">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold">Booking details</p>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold">{isCourier ? 'Courier order' : 'Booking details'}</p>
           <h1 className="mt-2 text-2xl font-black text-white sm:text-3xl">{booking.reference}</h1>
-          <p className="mt-2 text-sm text-gray-400">Created {formatDate(booking.createdAt)}</p>
+          <p className="mt-2 text-sm text-gray-400">Created {formatDateTime(booking.createdAt)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <BookingStatusPill status={booking.status} />
+          <BookingStatusPill status={booking.status} courier={isCourier} driverAssigned={Boolean(driver.data?.assigned)} />
           <span className="rounded-xl border border-border bg-surface-raised px-4 py-2 text-sm text-white">
             {!booking.totalAmount
               ? 'Not yet priced'
@@ -444,8 +465,8 @@ export default function BookingDetailPage() {
             {paymentsCard}
           </section>
           <aside className="space-y-5">
-            <BookingChatCard bookingId={booking.id} autoOpen={fromCheckout} />
-            <DriverCard bookingId={booking.id} status={booking.status} />
+            <BookingChatCard bookingId={booking.id} autoOpen={fromCheckout} courier={isCourier} />
+            <DriverCard bookingId={booking.id} status={booking.status} courier={isCourier} />
             <DocumentsCard bookingId={booking.id} />
             {manageCard}
           </aside>

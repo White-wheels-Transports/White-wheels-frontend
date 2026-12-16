@@ -42,6 +42,7 @@ export interface OperationsSnapshot {
     items: {
       id: string;
       reference: string;
+      type: 'ride' | 'courier';
       status: string;
       customer: string;
       customerPhone: string | null;

@@ -1,6 +1,5 @@
+import type { ParcelSize } from '@/types/booking';
 import { apiClient } from './client';
-
-export type ParcelSize = 'small' | 'medium' | 'large';
 
 export interface CourierRequest {
   id: string;
@@ -10,6 +9,8 @@ export interface CourierRequest {
   sizeCategory: ParcelSize;
   recipientName: string;
   recipientPhone: string;
+  /** When the driver collects the parcel (ISO). Null on requests sent before this was asked. */
+  pickupAt: string | null;
   status: 'submitted' | 'priced' | 'cancelled';
   /** Set by our team; null until then. */
   priceKobo: number | null;
@@ -37,6 +38,8 @@ export interface CreateCourierRequestDto {
   sizeCategory: ParcelSize;
   recipientName: string;
   recipientPhone: string;
+  /** ISO date-time; at least the booking lead time from now. */
+  pickupAt: string;
 }
 
 export async function createCourierRequest(dto: CreateCourierRequestDto): Promise<CourierRequest> {

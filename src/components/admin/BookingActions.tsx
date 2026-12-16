@@ -134,6 +134,8 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
     onSuccess: onSuccess('Refund created'),
     onError,
   });
+  const courier = booking.type === 'courier';
+  const noun = courier ? 'courier order' : 'booking';
   const canChangeStatus = ['draft', 'pending_payment', 'partially_paid', 'confirmed', 'in_progress'].includes(booking.status);
   const statusOptions = booking.status === 'confirmed'
     ? ['in_progress', 'cancelled'] as const
@@ -181,19 +183,19 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (status === 'cancelled' && !window.confirm(`Cancel booking ${booking.reference}? The customer is told and any refund follows the policy.`)) return;
+            if (status === 'cancelled' && !window.confirm(`Cancel ${noun} ${booking.reference}? The customer is told and any refund follows the policy.`)) return;
             changeStatus.mutate();
           }}
           className="space-y-3 border-t border-border pt-4"
         >
           {statusOptions.length > 1 ? (
-            <div className="flex items-center gap-2"><RefreshCw size={15} className="text-gold" /><h3 className="text-sm font-semibold text-white">Move the trip along</h3></div>
+            <div className="flex items-center gap-2"><RefreshCw size={15} className="text-gold" /><h3 className="text-sm font-semibold text-white">{courier ? 'Move the delivery along' : 'Move the trip along'}</h3></div>
           ) : (
-            <div className="flex items-center gap-2"><XCircle size={15} className="text-red-300" /><h3 className="text-sm font-semibold text-white">Cancel this booking</h3></div>
+            <div className="flex items-center gap-2"><XCircle size={15} className="text-red-300" /><h3 className="text-sm font-semibold text-white">Cancel this {noun}</h3></div>
           )}
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] sm:items-end">
             {statusOptions.length > 1 && (
-              <label className="text-xs text-gray-400">New status<Select ariaLabel="New status" value={status} onChange={setStatus} className={formSelect} options={statusOptions.map((item) => ({ value: item, label: bookingStatusLabel(item) }))} /></label>
+              <label className="text-xs text-gray-400">New status<Select ariaLabel="New status" value={status} onChange={setStatus} className={formSelect} options={statusOptions.map((item) => ({ value: item, label: bookingStatusLabel(item, { courier }) }))} /></label>
             )}
             <label className={`text-xs text-gray-400 ${statusOptions.length > 1 ? '' : 'sm:col-span-2'}`}>Reason<input required minLength={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Add a reason for the audit record" className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>
             {status === 'cancelled' && privileged && <label className="text-xs text-gray-400">Refund override (NGN, optional)<input {...decimalInput} maxLength={12} value={refundOverride} onChange={(event) => setRefundOverride(digitsOnly(event.target.value, 2))} placeholder="Leave empty to follow the policy" className="mt-1 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white" /></label>}
@@ -203,7 +205,7 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
             disabled={changeStatus.isPending}
             className={`rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-50 ${status === 'cancelled' ? 'border border-red-400/30 bg-red-500/10 text-red-200 hover:bg-red-500/20' : 'bg-gold text-black hover:bg-yellow-400'}`}
           >
-            {changeStatus.isPending ? 'Updating…' : status === 'cancelled' ? 'Cancel booking' : `Mark as ${bookingStatusLabel(status).toLowerCase()}`}
+            {changeStatus.isPending ? 'Updating…' : status === 'cancelled' ? `Cancel ${noun}` : `Mark as ${bookingStatusLabel(status, { courier }).toLowerCase()}`}
           </button>
         </form>
       )}
@@ -213,7 +215,7 @@ export function BookingActions({ detail }: { detail: AdminBookingDetail }) {
           <CreditCard size={15} className="mt-0.5 shrink-0 text-gold" />
           <p className="text-xs leading-5 text-gray-400">
             {detail.quote || booking.status !== 'draft'
-              ? `${booking.customer.name || 'The customer'} pays for this booking in their app. It shows up under their bookings with a pay button.`
+              ? `${booking.customer.name || 'The customer'} pays for this ${noun} in their app. It shows up under their bookings with a pay button.`
               : 'Generate a quote so the customer can pay for this booking in their app.'}
           </p>
         </div>

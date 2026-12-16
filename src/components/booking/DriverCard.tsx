@@ -7,16 +7,20 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 const PAID: readonly string[] = ['partially_paid', 'confirmed', 'in_progress'];
 
-/** Driver and vehicle for a paid trip, or "not yet assigned". */
-export function DriverCard({ bookingId, status }: { bookingId: string; status: string }) {
-  const show = PAID.includes(status);
-  const driver = useQuery({
+/** Who is driving a paid booking; shared so the page and the card make one request. */
+export function useBookingDriver(bookingId: string, status: string) {
+  return useQuery({
     queryKey: fleetKeys.customer(bookingId),
     queryFn: () => getBookingDriver(bookingId),
-    enabled: show,
+    enabled: PAID.includes(status),
     refetchInterval: 60_000,
   });
-  if (!show) return null;
+}
+
+/** Driver and vehicle for a paid trip or courier order, or "not yet assigned". */
+export function DriverCard({ bookingId, status, courier = false }: { bookingId: string; status: string; courier?: boolean }) {
+  const driver = useBookingDriver(bookingId, status);
+  if (!PAID.includes(status)) return null;
 
   return (
     <article className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
@@ -24,7 +28,7 @@ export function DriverCard({ bookingId, status }: { bookingId: string; status: s
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold"><Car size={18} /></span>
         <div>
           <h2 className="font-bold text-white">Your driver</h2>
-          <p className="mt-1 text-xs text-gray-500">Who picks you up, and in which vehicle</p>
+          <p className="mt-1 text-xs text-gray-500">{courier ? 'Who collects your parcel, and in which vehicle' : 'Who picks you up, and in which vehicle'}</p>
         </div>
       </div>
       {driver.isLoading ? (

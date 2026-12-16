@@ -12,6 +12,7 @@ import { fleetKeys, listDrivers } from '@/lib/api/fleet';
 import { listUsers } from '@/lib/api/users';
 import { useAuthStore } from '@/store/auth';
 import { badgeLabel } from '@/components/ui/Badge';
+import { ServiceTag } from '@/components/ui/ServiceTag';
 
 const PAGE_SIZE = 50;
 const field =
@@ -202,9 +203,12 @@ export default function AuditPage() {
                     <div className="min-w-0">
                       <p className="text-sm leading-6 text-gray-200">{l.sentence}</p>
                       {l.booking && (
-                        <Link href={`/admin/bookings/${l.booking.id}`} className="mt-0.5 inline-block text-xs font-semibold text-gold hover:underline">
-                          Open booking {l.booking.reference}
-                        </Link>
+                        <p className="mt-0.5 flex items-center gap-2 text-xs">
+                          <ServiceTag type={l.booking.serviceType} />
+                          <Link href={`/admin/bookings/${l.booking.id}`} className="font-semibold text-gold hover:underline">
+                            Open {l.booking.serviceType === 'courier' ? 'courier order' : 'booking'} {l.booking.reference}
+                          </Link>
+                        </p>
                       )}
                     </div>
                     <span

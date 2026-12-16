@@ -16,14 +16,14 @@ interface Props {
   /** Draft: kept until this time without changes. */
   expiresAt: string | null;
   bookedByStaff: boolean;
-  /** Courier delivery: our team set the price; nothing is held while paying. */
+  /** Courier order: our team set the price; steps and wording are about the parcel. */
   courier?: boolean;
   /** Something changed and must be fixed first (see DraftIssues): no pay button. */
   blocked?: boolean;
   /** Payment methods (card / transfer / USSD) and deposit rules from the API. */
   payOptions: PaymentOptions | undefined;
   payOptionsLoading: boolean;
-  /** Pickup far enough away (and not courier) for a deposit. */
+  /** Pickup far enough away for a deposit. */
   depositAllowed: boolean;
   depositNote?: string | null;
   busy: boolean;
@@ -32,7 +32,9 @@ interface Props {
 }
 
 const RIDE_STEPS = ['Trip details', 'Price', 'Payment', 'Confirmed'];
-const COURIER_STEPS = ['Request', 'Price', 'Payment', 'Confirmed'];
+/** A courier order exists only once priced, so it starts at payment. */
+const COURIER_STEPS = ['Price', 'Payment', 'Picked up', 'Delivered'];
+const COURIER_STEP: Record<string, number> = { pending_payment: 1, partially_paid: 1, confirmed: 2, in_progress: 3, completed: 4 };
 
 /**
  * One clear "what's left" card: where the booking is, and the single next
@@ -47,7 +49,7 @@ export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueA
     : null;
 
   const finished = status === 'confirmed' || status === 'in_progress' || status === 'completed';
-  const stepIndex = status === 'draft' ? (hasQuote ? 2 : 1) : finished ? 4 : 2;
+  const stepIndex = courier ? (COURIER_STEP[status] ?? 1) : status === 'draft' ? (hasQuote ? 2 : 1) : finished ? 4 : 2;
   const closed = status === 'cancelled' || status === 'expired';
 
   let title: string;
@@ -76,26 +78,28 @@ export function NextStep({ status, hasQuote, totalKobo, balanceKobo, balanceDueA
       break;
     case 'partially_paid':
       title = 'Next: pay the balance';
-      text = `${naira(balanceKobo)} is left to pay${due ? `, due by ${due}` : ''}. Your booking is held in the meantime.`;
+      text = `${naira(balanceKobo)} is left to pay${due ? `, due by ${due}` : ''}. Your ${courier ? 'pickup stays booked' : 'booking is held'} in the meantime.`;
       pay = 'balance';
       break;
     case 'confirmed':
       title = 'You are all set';
       text = courier
-        ? "Your delivery is paid. We'll be in touch to arrange the pickup."
+        ? "Your delivery is paid. You'll see the driver collecting your parcel here and in the chat."
         : 'Your booking is confirmed and paid. See you on pickup day.';
       break;
     case 'in_progress':
-      title = 'Trip in progress';
-      text = 'Have a safe journey.';
+      title = courier ? 'Parcel picked up' : 'Trip in progress';
+      text = courier ? 'Our driver has your parcel and is on the way to the receiver.' : 'Have a safe journey.';
       break;
     case 'completed':
-      title = 'Trip completed';
-      text = 'Thanks for riding with us. You can book this trip again any time.';
+      title = courier ? 'Parcel delivered' : 'Trip completed';
+      text = courier ? 'Thanks for sending with White Wheels.' : 'Thanks for riding with us. You can book this trip again any time.';
       break;
-    default:
-      title = status === 'expired' ? 'This booking expired' : 'This booking was cancelled';
-      text = 'Nothing more to do here. Start a new booking, or chat with us if something looks wrong.';
+    default: {
+      const noun = courier ? 'courier order' : 'booking';
+      title = status === 'expired' ? `This ${noun} expired` : `This ${noun} was cancelled`;
+      text = `Nothing more to do here. ${courier ? 'Send a new parcel' : 'Start a new booking'}, or chat with us if something looks wrong.`;
+    }
   }
   if (blocked && status === 'draft') {
     title = 'Next: update your booking';

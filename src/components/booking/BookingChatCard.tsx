@@ -14,7 +14,7 @@ const when = (iso: string) =>
  * or when to expect a reply if nobody was online. With `autoOpen` (we arrive
  * here straight from checkout) the chat opens as soon as it's ready.
  */
-export function BookingChatCard({ bookingId, autoOpen = false }: { bookingId: string; autoOpen?: boolean }) {
+export function BookingChatCard({ bookingId, autoOpen = false, courier = false }: { bookingId: string; autoOpen?: boolean; courier?: boolean }) {
   const openWidget = useChatStore((s) => s.openWidget);
   const chat = useQuery({
     queryKey: handoverKeys.booking(bookingId),
@@ -45,9 +45,9 @@ export function BookingChatCard({ bookingId, autoOpen = false }: { bookingId: st
         <div className="min-w-0">
           {data.status === 'assigned' ? (
             <>
-              <p className="font-bold text-white">{data.staff?.name ?? 'Our team'} is looking after your trip</p>
+              <p className="font-bold text-white">{data.staff?.name ?? 'Our team'} is looking after your {courier ? 'parcel' : 'trip'}</p>
               <p className="mt-1 text-xs leading-5 text-gray-400">
-                Ask about pickup, your driver or anything else. Your receipt is one tap away in the chat.
+                {courier ? 'Ask about the pickup, the delivery or anything else.' : 'Ask about pickup, your driver or anything else.'} Your receipt is one tap away in the chat.
               </p>
             </>
           ) : (

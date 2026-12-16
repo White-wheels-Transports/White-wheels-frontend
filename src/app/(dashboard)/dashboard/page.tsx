@@ -21,6 +21,7 @@ import { formatCurrency } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth';
 import type { Booking } from '@/types/booking';
 import { BookingStatusPill } from '@/components/ui/BookingStatusPill';
+import { PaymentHistory } from '@/components/booking/PaymentHistory';
 
 function bookingDate(value: string | null) {
   if (!value) return 'Date to be confirmed';
@@ -34,12 +35,6 @@ function bookingDate(value: string | null) {
     month: 'short',
     timeZone: 'Africa/Lagos',
   }).format(date);
-}
-
-function BookingStatus({ status }: { status: Booking['status'] }) {
-  return (
-    <BookingStatusPill status={status} />
-  );
 }
 
 /** The soonest trip still ahead, preferring ones already paid for; unpaid drafts only when nothing else is planned. */
@@ -161,7 +156,7 @@ export default function DashboardPage() {
                   <span className="inline-flex items-center gap-2 text-sm text-gray-400">
                     <Clock3 size={15} /> {bookingDate(nextBooking.pickupDate)}
                   </span>
-                  <BookingStatus status={nextBooking.status} />
+                  <BookingStatusPill status={nextBooking.status} courier={nextBooking.type === 'courier'} />
                 </div>
               </div>
             ) : active.isError ? (
@@ -256,7 +251,7 @@ export default function DashboardPage() {
                 </div>
                 <div className="flex items-center justify-between gap-4 pl-[52px] sm:pl-0">
                   <div className="flex items-center gap-3">
-                    <BookingStatus status={booking.status} />
+                    <BookingStatusPill status={booking.status} courier={booking.type === 'courier'} />
                     {booking.totalAmount > 0 && (
                       <span className="text-sm font-semibold text-gray-300">
                         {formatCurrency(booking.totalAmount / 100)}
@@ -270,6 +265,8 @@ export default function DashboardPage() {
           </div>
         )}
       </section>
+
+      <PaymentHistory />
     </div>
   );
 }

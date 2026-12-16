@@ -37,7 +37,28 @@ export const humanize = (value: string) => {
   return words ? words[0].toUpperCase() + words.slice(1) : words;
 };
 
-export const bookingStatusLabel = (status: string) => BOOKING_STATUS_LABEL[status as TripStatus] ?? humanize(status);
+/** Courier orders in delivery words; other statuses read the same as rides. */
+const COURIER_STATUS_LABEL: Partial<Record<TripStatus, string>> = {
+  partially_paid: 'Booked',
+  confirmed: 'Booked',
+  in_progress: 'Picked up',
+  completed: 'Delivered',
+};
+
+export interface StatusContext {
+  courier?: boolean;
+  /** Courier only: a driver is on it, so "Booked" becomes "Driver assigned". */
+  driverAssigned?: boolean;
+}
+
+export const bookingStatusLabel = (status: string, { courier = false, driverAssigned = false }: StatusContext = {}) => {
+  if (courier) {
+    if (driverAssigned && (status === 'partially_paid' || status === 'confirmed')) return 'Driver assigned';
+    const label = COURIER_STATUS_LABEL[status as TripStatus];
+    if (label) return label;
+  }
+  return BOOKING_STATUS_LABEL[status as TripStatus] ?? humanize(status);
+};
 export const paymentStatusLabel = (status: string) => PAYMENT_STATUS_LABEL[status] ?? humanize(status);
 
 /** "lagos" → "Lagos", "cross_river" → "Cross River". */

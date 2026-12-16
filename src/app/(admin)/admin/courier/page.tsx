@@ -6,6 +6,7 @@ import { bookingStatusLabel } from '@/lib/status';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
+  CalendarDays,
   MapPin,
   Package,
   Phone,
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react';
 import { listAdminCourierRequests, setCourierPrice, type AdminCourierRequest } from '@/lib/api/courier';
 import { extractApiError } from '@/lib/api/client';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, formatDateTime } from '@/lib/utils';
 import { decimalInput, digitsOnly } from '@/lib/number-input';
 import { Skeleton } from '@/components/ui/Skeleton';
 
@@ -56,7 +57,7 @@ function CourierPricing({ request }: { request: AdminCourierRequest }) {
           {formatCurrency(pay.totalKobo / 100)}
           <span className="text-gray-400"> · </span>
           <Link href={`/admin/bookings/${pay.bookingId}`} className="text-gold hover:underline">
-            {pay.paidKobo >= pay.totalKobo ? 'Paid' : bookingStatusLabel(pay.status)}
+            {pay.paidKobo >= pay.totalKobo ? 'Paid' : bookingStatusLabel(pay.status, { courier: true })}
           </Link>
         </p>
       )}
@@ -79,21 +80,17 @@ function CourierPricing({ request }: { request: AdminCourierRequest }) {
         </form>
       ) : null}
       <p className="mt-2 text-xs leading-5 text-gray-500">
-        {unpaid ? 'The customer pays this in their app. You can change the price until they pay.' : 'Payment has started, so the price is locked.'}
+        {unpaid ? 'The customer pays this in their app, in full or half. You can change the price until they pay.' : 'Payment has started, so the price is locked.'}
       </p>
+      {pay && pay.paidKobo > 0 && (
+        <Link href={`/admin/bookings/${pay.bookingId}`} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-gold hover:underline">
+          Open the order to assign a driver <ChevronRight size={13} />
+        </Link>
+      )}
     </div>
   );
 }
 
-function formatDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Date unavailable';
-  return new Intl.DateTimeFormat('en-NG', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'Africa/Lagos',
-  }).format(date);
-}
 
 export default function AdminCourierRequestsPage() {
   const [page, setPage] = useState(1);
@@ -192,6 +189,14 @@ export default function AdminCourierRequestsPage() {
                       </div>
                     </div>
 
+                    <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-surface-raised/40 p-3">
+                      <CalendarDays size={15} className="shrink-0 text-gold" />
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Pickup time</p>
+                        <p className="mt-0.5 text-sm text-white">{formatDateTime(request.pickupAt, 'Not given (ask the customer to send a new request)')}</p>
+                      </div>
+                    </div>
+
                     <div className="mt-3 rounded-xl border border-border bg-surface-raised/40 p-3">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Parcel description</p>
                       <p className="mt-1 break-words text-sm leading-5 text-gray-200">{request.goodsDescription}</p>
@@ -227,7 +232,7 @@ export default function AdminCourierRequestsPage() {
                       </a>
                     </div>
                     <p className="flex items-center gap-2 text-xs text-gray-500">
-                      <Clock3 size={13} className="text-gold" /> Received {formatDate(request.createdAt)}
+                      <Clock3 size={13} className="text-gold" /> Received {formatDateTime(request.createdAt, 'Date unavailable')}
                     </p>
                   </div>
                 </div>

@@ -15,7 +15,6 @@ interface BookingFormState {
   destinationState: string;
   pickupDate: string | null;
   dropoffDate: string | null;
-  parcelDescription: string;
   participants: Omit<Participant, 'id'>[];
 }
 
@@ -40,7 +39,6 @@ const initialState: BookingFormState = {
   destinationState: '',
   pickupDate: null,
   dropoffDate: null,
-  parcelDescription: '',
   participants: [],
 };
 

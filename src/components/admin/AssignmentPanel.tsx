@@ -37,8 +37,9 @@ function conflictsOf(error: unknown): AssignmentConflict[] {
   return body?.error?.code === 'ASSIGNMENT_CONFLICT' ? (body.error.details?.conflicts ?? []) : [];
 }
 
-/** Staff: put drivers and vehicles on a paid booking, change them, and close the trip. */
-export function AssignmentPanel({ bookingId, status, lines }: { bookingId: string; status: string; lines: VehicleLine[] }) {
+/** Staff: put drivers and vehicles on a paid booking, change them, and close the trip (or mark a parcel delivered). */
+export function AssignmentPanel({ bookingId, status, lines, courier = false }: { bookingId: string; status: string; lines: VehicleLine[]; courier?: boolean }) {
+  const job = courier ? 'courier order' : 'trip';
   const qc = useQueryClient();
   const data = useQuery({ queryKey: fleetKeys.booking(bookingId), queryFn: () => getBookingAssignments(bookingId) });
   const canAssign = CAN_ASSIGN.includes(status);
@@ -63,7 +64,7 @@ export function AssignmentPanel({ bookingId, status, lines }: { bookingId: strin
   const complete = useMutation({
     mutationFn: () => completeTrip(bookingId, note.trim() || undefined),
     onSuccess: () => {
-      toast.success('Trip marked completed. Drivers and vehicles are free again.');
+      toast.success(courier ? 'Marked delivered. The driver and vehicle are free again.' : 'Trip marked completed. Drivers and vehicles are free again.');
       setCompleting(false);
       refresh();
     },
@@ -136,7 +137,7 @@ export function AssignmentPanel({ bookingId, status, lines }: { bookingId: strin
                       </button>
                       <button
                         type="button"
-                        onClick={() => window.confirm(`Remove ${a.driver.name} from this trip? The customer will be told.`) && remove.mutate(a)}
+                        onClick={() => window.confirm(`Remove ${a.driver.name} from this ${job}? The customer will be told.`) && remove.mutate(a)}
                         disabled={remove.isPending}
                         aria-label={`Remove ${a.driver.name}`}
                         className="rounded-lg border border-red-500/30 px-3 py-1.5 text-red-300 hover:bg-red-500/10"
@@ -166,7 +167,7 @@ export function AssignmentPanel({ bookingId, status, lines }: { bookingId: strin
           {!canAssign && active.length === 0 && (
             <p className="mt-4 rounded-xl border border-dashed border-border p-4 text-xs text-gray-500">
               {['completed', 'cancelled', 'expired'].includes(status)
-                ? 'This trip is closed.'
+                ? `This ${job} is closed.`
                 : 'Drivers can be assigned once the customer has paid at least the deposit.'}
             </p>
           )}
@@ -174,7 +175,7 @@ export function AssignmentPanel({ bookingId, status, lines }: { bookingId: strin
           {CAN_COMPLETE.includes(status) &&
             (completing ? (
               <div className="mt-4 space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
-                <p className="text-xs text-gray-300">Close this trip? Its drivers and vehicles become free for other bookings.</p>
+                <p className="text-xs text-gray-300">{courier ? 'Parcel handed to the receiver? The driver and vehicle become free for other jobs.' : 'Close this trip? Its drivers and vehicles become free for other bookings.'}</p>
                 <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Note (optional)" className={field} />
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setCompleting(false)} className="flex-1 rounded-lg border border-border py-2 text-xs font-semibold text-gray-300">
@@ -186,7 +187,7 @@ export function AssignmentPanel({ bookingId, status, lines }: { bookingId: strin
                     disabled={complete.isPending}
                     className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-500 py-2 text-xs font-bold text-black disabled:opacity-60"
                   >
-                    {complete.isPending && <Loader2 size={12} className="animate-spin" />} Mark completed
+                    {complete.isPending && <Loader2 size={12} className="animate-spin" />} {courier ? 'Mark delivered' : 'Mark completed'}
                   </button>
                 </div>
               </div>
@@ -196,7 +197,7 @@ export function AssignmentPanel({ bookingId, status, lines }: { bookingId: strin
                 onClick={() => setCompleting(true)}
                 className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/40 py-2.5 text-sm font-semibold text-emerald-300 hover:bg-emerald-500/10"
               >
-                <CheckCircle2 size={15} /> Mark trip completed
+                <CheckCircle2 size={15} /> {courier ? 'Mark delivered' : 'Mark trip completed'}
               </button>
             ))}
 
@@ -240,8 +241,10 @@ function AssignForm({
   const [vehicleId, setVehicleId] = useState(replacing?.vehicle.id ?? '');
   const [conflicts, setConflicts] = useState<AssignmentConflict[]>([]);
   const drivers = useQuery({ queryKey: fleetKeys.drivers(), queryFn: () => listDrivers() });
+  // Courier orders have no vehicle lines: any vehicle in the fleet can carry a parcel.
+  const anyType = lines.length === 0;
   const vq = { vehicleType: typeSlug || undefined };
-  const vehicles = useQuery({ queryKey: fleetKeys.vehicles(vq), queryFn: () => listFleetVehicles(vq), enabled: Boolean(typeSlug) });
+  const vehicles = useQuery({ queryKey: fleetKeys.vehicles(vq), queryFn: () => listFleetVehicles(vq), enabled: anyType || Boolean(typeSlug) });
   const driverName = useMemo(() => new Map((drivers.data ?? []).map((d) => [d.id, d.name])), [drivers.data]);
 
   const assign = useMutation({
@@ -295,9 +298,9 @@ function AssignForm({
         value={vehicleId}
         onChange={setVehicleId}
         className={pick}
-        placeholder={vehicles.isLoading ? 'Loading vehicles…' : vehicles.data?.length ? 'Choose a vehicle…' : 'No vehicles of this type yet'}
+        placeholder={vehicles.isLoading ? 'Loading vehicles…' : vehicles.data?.length ? 'Choose a vehicle…' : anyType ? 'No vehicles yet' : 'No vehicles of this type yet'}
         searchPlaceholder="Search plates"
-        options={(vehicles.data ?? []).map((v) => ({ value: v.id, label: v.plate, hint: [v.colour, v.model].filter(Boolean).join(' ') }))}
+        options={(vehicles.data ?? []).map((v) => ({ value: v.id, label: v.plate, hint: [v.colour, v.model ?? (anyType ? v.vehicleTypeName : null)].filter(Boolean).join(' ') }))}
       />
 
       {conflicts.length > 0 && (
@@ -308,7 +311,7 @@ function AssignForm({
           <ul className="mt-1.5 space-y-1">
             {conflicts.map((c, i) => (
               <li key={`${c.bookingId}-${c.resource}-${i}`}>
-                {c.resource === 'driver' ? (driverName.get(driverId) ?? 'This driver') : 'This vehicle'} is on{' '}
+                {c.resource === 'driver' ? (driverName.get(driverId) ?? 'This driver') : 'This vehicle'} is on {c.serviceType === 'courier' ? 'courier order' : 'ride'}{' '}
                 <Link href={`/admin/bookings/${c.bookingId}`} className="font-semibold underline">
                   {c.bookingReference}
                 </Link>{' '}
@@ -316,7 +319,7 @@ function AssignForm({
               </li>
             ))}
           </ul>
-          <p className="mt-1.5 text-red-300/80">Pick someone or something else, or change the other booking first.</p>
+          <p className="mt-1.5 text-red-300/80">Pick someone or something else, or change the other job first.</p>
         </div>
       )}
 

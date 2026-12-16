@@ -24,6 +24,17 @@ export type TripStatus =
   | 'expired';
 export type BookingType = 'ride' | 'courier';
 
+export type ParcelSize = 'small' | 'medium' | 'large';
+export const PARCEL_SIZE_LABEL: Record<ParcelSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
+
+/** What a courier order carries and who receives it (null on rides). */
+export interface CourierDetails {
+  goodsDescription: string;
+  sizeCategory: ParcelSize;
+  recipientName: string;
+  recipientPhone: string;
+}
+
 export interface Participant { id: string; fullName: string; email?: string; phone?: string; }
 
 /** One vehicle type in a booking's fleet. */
@@ -59,6 +70,7 @@ export interface Booking {
   dropoffLocation: string | null;
   pickupDate: string | null;
   returnDate?: string | null;
+  courier?: CourierDetails | null;
   pickupMode?: string | null;
   originState?: string | null;
   destinationState?: string | null;
@@ -125,6 +137,7 @@ export interface AdminBookingDetail {
     dropoffLocation: string | null;
     pickupDate: string | null;
     returnDate: string | null;
+    courier: CourierDetails | null;
     pickupMode: string | null;
     groupSize: number | null;
     passengerCountConfirmed: boolean;

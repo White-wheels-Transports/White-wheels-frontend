@@ -175,7 +175,7 @@ export default function BookingsPage() {
                           Booked for you
                         </span>
                       )}
-                      <BookingStatusPill status={booking.status} />
+                      <BookingStatusPill status={booking.status} courier={booking.type === 'courier'} />
                       {booking.totalAmount > 0 && (
                         <span className="text-sm font-semibold text-gray-300">
                           {formatCurrency(booking.totalAmount / 100)}
