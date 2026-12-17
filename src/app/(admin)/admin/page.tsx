@@ -13,7 +13,23 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { BookingStatusChart, PopularRoutesChart } from '@/components/admin/OverviewCharts';
-import { RevenueTrendChart } from '@/components/admin/RevenueChart';
+import dynamic from 'next/dynamic';
+import { Skeleton } from '@/components/ui/Skeleton';
+
+// recharts is ~140 kB gzipped: load it in its own chunk so the KPIs and
+// operations lists render first instead of waiting for the chart library.
+const RevenueTrendChart = dynamic(
+  () => import('@/components/admin/RevenueChart').then((mod) => mod.RevenueTrendChart),
+  {
+    ssr: false,
+    loading: () => (
+      <article className="rounded-2xl border border-border bg-surface p-4 sm:p-6">
+        <Skeleton className="h-9 w-64" />
+        <Skeleton className="mt-6 h-64 w-full" />
+      </article>
+    ),
+  },
+);
 import { extractApiError } from '@/lib/api/client';
 import { getMetricsSummary, getOperationsSnapshot } from '@/lib/api/operations';
 import { formatCurrency, formatNairaShort } from '@/lib/utils';

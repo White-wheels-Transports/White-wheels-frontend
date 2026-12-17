@@ -17,6 +17,8 @@ export interface BookingsQuery {
 
 export interface AdminBookingsQuery {
   page?: number;
+  /** The previous response's nextCursor (keyset paging; takes precedence over page). */
+  cursor?: string;
   limit?: number;
   status?: TripStatus;
   search?: string;
@@ -40,7 +42,15 @@ export interface CustomerBookingDetail extends Booking {
 
 export async function listAdminBookings(query: AdminBookingsQuery = {}) {
   const { data } = await apiClient.get<{
-    data: { items: AdminBookingRow[]; total: number; page: number; limit: number; totalPages: number };
+    data: {
+      items: AdminBookingRow[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+      /** Pass back as `cursor` for the next page; null on the last page. */
+      nextCursor: string | null;
+    };
   }>('/api/v1/admin/bookings', { params: query });
   return data.data;
 }

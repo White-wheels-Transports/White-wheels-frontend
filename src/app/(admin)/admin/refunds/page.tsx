@@ -8,6 +8,7 @@ import { AlertTriangle, CheckCircle2, Clock3, HandCoins, Landmark, Search } from
 import { useAuthStore } from '@/store/auth';
 import { cn, formatCurrency } from '@/lib/utils';
 import { extractApiError } from '@/lib/api/client';
+import { useDebounced } from '@/hooks/useDebounced';
 import {
   basisName,
   channelName,
@@ -231,11 +232,12 @@ function History() {
   const [status, setStatus] = useState<RefundStatus | ''>('');
   const [range, setRange] = useState<DateRangeValue>({ from: '', to: '' });
   const [page, setPage] = useState(1);
+  const searchTerm = useDebounced(search.trim());
   const q: RefundHistoryQuery = {
     page,
     limit: 20,
     status,
-    search: search.trim(),
+    search: searchTerm,
     // Whole days in the admin's local time.
     ...rangeToIso(range),
   };

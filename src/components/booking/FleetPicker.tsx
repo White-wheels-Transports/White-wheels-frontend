@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { AlertTriangle, Bus, BusFront, Car, Check, Minus, Plus, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { VehicleTypeSummary } from '@/lib/api/vehicle-types';
+import { cloudinaryResized, type VehicleTypeSummary } from '@/lib/api/vehicle-types';
 import {
   fleetLines,
   fleetTotals,
@@ -80,7 +80,7 @@ export function FleetPicker({ types, value, onChange, groupSize, compact = false
               {!compact && (
                 photo ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photo.secure_url} alt={photo.alt_text || type.name} className="hidden h-16 w-24 shrink-0 rounded-xl object-cover sm:block" />
+                  <img src={cloudinaryResized(photo.secure_url, 192, 128)} alt={photo.alt_text || type.name} width={96} height={64} loading="lazy" decoding="async" className="hidden h-16 w-24 shrink-0 rounded-xl object-cover sm:block" />
                 ) : (
                   <div className="hidden h-16 w-24 shrink-0 items-center justify-center rounded-xl bg-gold/10 text-gold sm:flex"><Icon size={24} /></div>
                 )

@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Car, Loader2, Pencil, Phone, Plus, Search, UserRound, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { extractApiError } from '@/lib/api/client';
+import { useDebounced } from '@/hooks/useDebounced';
 import {
   createDriver,
   createFleetVehicle,
@@ -130,7 +131,7 @@ function Drivers() {
   const [search, setSearch] = useState('');
   const [inactive, setInactive] = useState(false);
   const [editing, setEditing] = useState<Driver | 'new' | null>(null);
-  const q = { search: search.trim() || undefined, includeInactive: inactive || undefined };
+  const q = { search: useDebounced(search.trim()) || undefined, includeInactive: inactive || undefined };
   const drivers = useQuery({ queryKey: fleetKeys.drivers(q), queryFn: () => listDrivers(q) });
   const qc = useQueryClient();
   const toggle = useMutation({
@@ -238,7 +239,7 @@ function Vehicles() {
   const [search, setSearch] = useState('');
   const [inactive, setInactive] = useState(false);
   const [editing, setEditing] = useState<FleetVehicle | 'new' | null>(null);
-  const q = { search: search.trim() || undefined, includeInactive: inactive || undefined };
+  const q = { search: useDebounced(search.trim()) || undefined, includeInactive: inactive || undefined };
   const vehicles = useQuery({ queryKey: fleetKeys.vehicles(q), queryFn: () => listFleetVehicles(q) });
   const qc = useQueryClient();
   const toggle = useMutation({

@@ -1,23 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { Moon, Sun } from 'lucide-react';
-
-export type Theme = 'light' | 'dark';
-export const THEME_STORAGE_KEY = 'ww-theme';
-/**
- * Fired on window right before the theme switch copies the screen. WebGL scenes
- * listen and draw a frame synchronously, so their canvas can be copied (a WebGL
- * canvas only holds its picture within the task that drew it).
- */
-export const THEME_SNAPSHOT_EVENT = 'ww:theme-snapshot';
-
-/**
- * Runs in <head> before first paint (see layout.tsx) so the page never flashes
- * the wrong theme. Saved choice wins; otherwise follow the device setting.
- */
-export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}var r=document.documentElement;r.classList.remove('light','dark');r.classList.add(t);}catch(e){document.documentElement.classList.add('dark');}})();`;
+import { THEME_SNAPSHOT_EVENT, THEME_STORAGE_KEY, type Theme } from '@/lib/theme';
 
 const currentTheme = (): Theme =>
   document.documentElement.classList.contains('light') ? 'light' : 'dark';
@@ -219,7 +205,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
                   bg-surface text-gold transition-colors hover:border-gold/50 ${className}`}
     >
       <AnimatePresence mode="wait" initial={false}>
-        <motion.span
+        <m.span
           key={theme}
           initial={{ y: 14, rotate: -90, opacity: 0 }}
           animate={{ y: 0, rotate: 0, opacity: 1 }}
@@ -228,7 +214,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
           className="flex"
         >
           {theme === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
-        </motion.span>
+        </m.span>
       </AnimatePresence>
     </button>
   );

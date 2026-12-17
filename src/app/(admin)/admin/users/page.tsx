@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useDebounced } from '@/hooks/useDebounced';
 import { UserPlus } from 'lucide-react';
 import { listUsers, createUser, changeRole, changeStatus } from '@/lib/api/users';
 import { Badge } from '@/components/ui/Badge';
@@ -40,13 +41,15 @@ export default function AdminUsersPage() {
     role: 'staff' as Extract<UserRole, 'admin' | 'sub_admin' | 'staff'>,
   });
 
+  const searchTerm = useDebounced(search.trim());
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['admin-users', page, search, roleFilter, statusFilter],
+    queryKey: ['admin-users', page, searchTerm, roleFilter, statusFilter],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await listUsers({
         page,
         limit: 10,
-        search: search || undefined,
+        search: searchTerm || undefined,
         role: (roleFilter as UserRole) || undefined,
         status: (statusFilter as UserStatus) || undefined,
       });

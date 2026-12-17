@@ -26,6 +26,7 @@ import {
   updateVehicleImage,
   updateVehicleType,
   uploadVehicleImage,
+  cloudinaryResized,
   type VehicleImage,
   type VehicleTypeInput,
   type VehicleTypeSummary,
@@ -173,7 +174,7 @@ function ImageCard({
     <article className="overflow-hidden rounded-xl border border-border bg-surface-raised/40">
       {/* External Cloudinary URL is validated by backend storage. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={image.secure_url} alt={image.alt_text} className="h-40 w-full object-cover" />
+      <img src={cloudinaryResized(image.secure_url, 640, 320)} alt={image.alt_text} loading="lazy" decoding="async" className="h-40 w-full object-cover" />
       <div className="space-y-2 p-3">
         <p className="truncate text-[11px] text-gray-500">{image.public_id}</p>
         {canManage && (

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Color } from 'three';
 import { VehicleScene, type SceneKind } from './VehicleScene';
 import type { RoadSceneHandle, ScenePalette } from '@/components/three/roadScene';
-import { THEME_SNAPSHOT_EVENT } from '@/components/ui/ThemeToggle';
+import { THEME_SNAPSHOT_EVENT } from '@/lib/theme';
 
 /**
  * Fleet card scene: a White Wheels vehicle cruising down a night (dark mode) or

@@ -3,9 +3,14 @@
 import { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
+import { LazyMotion } from 'framer-motion';
 import { useAuthStore } from '@/store/auth';
 import { onSessionEnded, onSessionRefreshed } from '@/lib/api/client';
 import { useEffect, useState } from 'react';
+
+// Use `m.*` (not `motion.*`) in components: `strict` throws in dev if a full
+// `motion` component sneaks back in and re-adds the whole library to the bundle.
+const loadMotionFeatures = () => import('@/lib/motion-features').then((mod) => mod.default);
 
 function AuthInit({ children }: { children: ReactNode }) {
   const initAuth = useAuthStore((s) => s.initAuth);
@@ -38,7 +43,7 @@ export function Providers({ children }: { children: ReactNode }) {
   );
 
   return (
-    <>
+    <LazyMotion features={loadMotionFeatures} strict>
       <QueryClientProvider client={queryClient}>
         <AuthInit>
           {children}
@@ -69,6 +74,6 @@ export function Providers({ children }: { children: ReactNode }) {
           />
         </AuthInit>
       </QueryClientProvider>
-    </>
+    </LazyMotion>
   );
 }

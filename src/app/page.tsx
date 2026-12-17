@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import { Car, Users, Package, Shield, Clock, MapPin, ChevronRight, Menu, X } from 'lucide-react';
 import { ROUTES } from '@/lib/constants';
 import { usePlatformStats } from '@/hooks/usePlatformStats';
@@ -20,7 +20,7 @@ function RoadLines() {
       {/* Dashed centre line. Centred with left/marginLeft, not a translate class:
           Framer Motion owns `transform` while animating y and would drop -translate-x-1/2. */}
       {[0, 1, 2, 3, 4, 5].map((i) => (
-        <motion.div
+        <m.div
           key={i}
           className="absolute w-1 rounded-full"
           style={{ height: 80, background: '#FFAA00', top: -80 + i * 160, left: '50%', marginLeft: -2 }}
@@ -31,7 +31,7 @@ function RoadLines() {
       {/* Side lines */}
       {[-160, 160].map((x) => (
         [0, 1, 2].map((i) => (
-          <motion.div
+          <m.div
             key={`${x}-${i}`}
             className="absolute w-px rounded-full opacity-20"
             style={{ height: 120, background: '#FFAA00', left: `calc(50% + ${x}px)`, top: -120 + i * 220 }}
@@ -111,7 +111,7 @@ function DepartureBadge() {
       <span className="relative flex items-center justify-center w-[4.6rem] sm:w-[5.6rem] px-2 text-white [perspective:400px]
                        border-r border-dashed border-white/15" aria-hidden="true">
         <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
+          <m.span
             key={ORIGIN_STATES[index]}
             initial={{ rotateX: -90, opacity: 0 }}
             animate={{ rotateX: 0, opacity: 1 }}
@@ -121,7 +121,7 @@ function DepartureBadge() {
             className="block"
           >
             {ORIGIN_STATES[index]}
-          </motion.span>
+          </m.span>
         </AnimatePresence>
         {/* split-flap seam */}
         <span className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-border" />
@@ -153,7 +153,7 @@ function Navbar() {
   }, []);
 
   return (
-    <motion.nav
+    <m.nav
       className="fixed top-0 left-0 right-0 z-50 transition-all duration-300"
       style={{ background: scrolled || menuOpen ? 'rgb(var(--bg) / 0.95)' : 'linear-gradient(to bottom, rgb(var(--bg) / 0.9), rgb(var(--bg) / 0))',
                backdropFilter: scrolled || menuOpen ? 'blur(12px)' : 'none',
@@ -198,7 +198,7 @@ function Navbar() {
 
       {/* Mobile menu */}
       {menuOpen && (
-        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
+        <m.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
           className="md:hidden bg-surface border-t border-border px-6 py-4 flex flex-col gap-4">
           {['Fleet', 'How It Works', 'Contact'].map((item) => (
             <a key={item} href={`#${item.toLowerCase().replace(/\s+/g, '-')}`}
@@ -211,9 +211,9 @@ function Navbar() {
             className="bg-gold text-black py-3 rounded-lg font-semibold text-center" onClick={() => setMenuOpen(false)}>
             Get Started
           </Link>
-        </motion.div>
+        </m.div>
       )}
-    </motion.nav>
+    </m.nav>
   );
 }
 
@@ -229,12 +229,12 @@ function Hero() {
         style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 60%, rgba(255,170,0,0.08) 0%, transparent 70%)' }} />
 
       <div className="relative z-10 text-center px-6 max-w-5xl mx-auto">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}
+        <m.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}
           className="mb-6 md:mb-8 [@media(max-height:820px)]:mb-4">
           <DepartureBadge />
-        </motion.div>
+        </m.div>
 
-        <motion.h1
+        <m.h1
           initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.1 }}
           // Scales with the smaller of width and height so two lines always fit on screen.
           style={{ fontSize: 'clamp(2.25rem, min(9vw, 11vh), 6rem)' }}
@@ -242,16 +242,16 @@ function Hero() {
           Move Together.
           <br />
           <span className="text-gold">Arrive Premium.</span>
-        </motion.h1>
+        </m.h1>
 
-        <motion.p
+        <m.p
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.25 }}
           className="text-gray-400 text-base sm:text-lg md:text-xl max-w-2xl mx-auto mb-8 md:mb-10 [@media(max-height:820px)]:mb-6 leading-relaxed">
           Book a vehicle for your group or send a parcel anywhere in Nigeria.
           Vetted fleet, secure payments, real-time tracking.
-        </motion.p>
+        </m.p>
 
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.4 }}
           className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-stretch sm:items-center max-w-xs sm:max-w-none mx-auto">
           <Link href={ROUTES.SIGNUP}
@@ -262,10 +262,10 @@ function Hero() {
             className="inline-flex items-center justify-center gap-2 border border-gold/50 text-gold px-7 py-3.5 md:px-8 md:py-4 [@media(max-height:820px)]:py-3 rounded-xl font-semibold text-base md:text-lg hover:bg-gold/10 transition-all">
             Send a Parcel <Package size={20} />
           </Link>
-        </motion.div>
+        </m.div>
 
         {/* Stat strip */}
-        <motion.div
+        <m.div
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.7 }}
           className="mt-10 md:mt-14 [@media(max-height:820px)]:mt-8 grid grid-cols-3 gap-4 sm:gap-8 md:gap-16 max-w-xl mx-auto">
           {stats.map(({ label, value, suffix }) => (
@@ -277,16 +277,16 @@ function Hero() {
               <div className="text-gray-500 text-xs sm:text-sm mt-1">{label}</div>
             </div>
           ))}
-        </motion.div>
+        </m.div>
       </div>
 
       {/* Scroll cue: a car driving up the centre of the road. The outer element
           centres it (no animation); the inner one bobs, so the transforms never clash. */}
       <a href="#fleet" aria-label="Scroll to the fleet"
         className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 group">
-        <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}>
+        <m.div animate={{ y: [0, -8, 0] }} transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}>
           <TopDownCar />
-        </motion.div>
+        </m.div>
       </a>
     </section>
   );
@@ -303,18 +303,18 @@ function HowItWorks() {
   return (
     <section id="how-it-works" className="py-24 px-6 bg-surface">
       <div className="max-w-6xl mx-auto">
-        <motion.div className="text-center mb-16"
+        <m.div className="text-center mb-16"
           initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6 }}>
           <span className="text-gold text-sm font-semibold uppercase tracking-widest">Simple Process</span>
           <h2 className="text-4xl md:text-5xl font-black text-white mt-3">From Booking<br />to Boarding</h2>
-        </motion.div>
+        </m.div>
 
         <div className="grid md:grid-cols-3 gap-8 relative">
           {/* Connecting line */}
           <div className="hidden md:block absolute top-10 left-1/6 right-1/6 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" style={{ top: '2.5rem' }} />
 
           {steps.map((step, i) => (
-            <motion.div key={step.n}
+            <m.div key={step.n}
               initial={{ opacity: 0, y: 32 }} whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }} transition={{ duration: 0.5, delay: i * 0.15 }}
               className="text-center">
@@ -323,7 +323,7 @@ function HowItWorks() {
               </div>
               <h3 className="text-white font-bold text-xl mb-3">{step.title}</h3>
               <p className="text-gray-400 leading-relaxed text-sm">{step.desc}</p>
-            </motion.div>
+            </m.div>
           ))}
         </div>
       </div>
@@ -345,15 +345,15 @@ function WhyUs() {
   return (
     <section className="py-24 px-6 bg-surface-dark">
       <div className="max-w-6xl mx-auto">
-        <motion.div className="text-center mb-16"
+        <m.div className="text-center mb-16"
           initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
           <span className="text-gold text-sm font-semibold uppercase tracking-widest">Why Choose Us</span>
           <h2 className="text-4xl md:text-5xl font-black text-white mt-3">The White Wheels<br />Difference</h2>
-        </motion.div>
+        </m.div>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {reasons.map(({ icon: Icon, title, desc }, i) => (
-            <motion.div key={title}
+            <m.div key={title}
               initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }} transition={{ delay: i * 0.08 }}
               className="bg-surface border border-border rounded-2xl p-6 hover:border-gold/30 transition-colors group">
@@ -362,7 +362,7 @@ function WhyUs() {
               </div>
               <h3 className="text-white font-semibold text-lg mb-2">{title}</h3>
               <p className="text-gray-400 text-sm leading-relaxed">{desc}</p>
-            </motion.div>
+            </m.div>
           ))}
         </div>
       </div>
@@ -377,14 +377,14 @@ function CtaBanner() {
       <div className="absolute inset-0 pointer-events-none"
         style={{ background: 'radial-gradient(ellipse 80% 60% at 50% 50%, rgba(255,170,0,0.07) 0%, transparent 70%)' }} />
       <div className="relative max-w-3xl mx-auto text-center">
-        <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+        <m.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
           <h2 className="text-4xl md:text-6xl font-black text-white mb-6">Ready to Roll?</h2>
           <p className="text-gray-400 text-lg mb-10">Join thousands of groups and businesses that trust White Wheels for premium transport.</p>
           <Link href={ROUTES.SIGNUP}
             className="inline-flex items-center gap-2 bg-gold text-black px-10 py-5 rounded-xl font-bold text-xl hover:bg-yellow-400 transition-all glow-gold">
             Start Booking <ChevronRight size={22} />
           </Link>
-        </motion.div>
+        </m.div>
       </div>
     </section>
   );

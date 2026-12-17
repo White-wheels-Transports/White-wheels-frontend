@@ -7,6 +7,7 @@ import { format } from 'date-fns';
 import { AlertTriangle, Download, Loader2, Mail, RotateCcw, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { extractApiError } from '@/lib/api/client';
+import { useDebounced } from '@/hooks/useDebounced';
 import {
   documentKeys,
   downloadInvoice,
@@ -128,7 +129,7 @@ function Receipts() {
   const [status, setStatus] = useState<ReceiptStatus | ''>('');
   const [emailStatus, setEmailStatus] = useState<EmailStatus | ''>('');
   const [page, setPage] = useState(1);
-  const q = { search: search.trim(), status, emailStatus, page, limit: 20 };
+  const q = { search: useDebounced(search.trim()), status, emailStatus, page, limit: 20 };
   const list = useQuery({ queryKey: documentKeys.receipts(q), queryFn: () => searchReceipts(q), placeholderData: keepPreviousData });
   const { busy, run } = useDownload();
   const resend = useMutation({
@@ -242,7 +243,7 @@ function Invoices() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<InvoiceStatus | ''>('');
   const [page, setPage] = useState(1);
-  const q = { search: search.trim(), status, page, limit: 20 };
+  const q = { search: useDebounced(search.trim()), status, page, limit: 20 };
   const list = useQuery({ queryKey: documentKeys.invoices(q), queryFn: () => searchInvoices(q), placeholderData: keepPreviousData });
   const { busy, run } = useDownload();
 

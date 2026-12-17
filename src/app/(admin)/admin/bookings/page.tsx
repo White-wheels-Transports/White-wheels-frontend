@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useDebounced } from '@/hooks/useDebounced';
 import {
   CalendarDays,
   Car,
@@ -67,7 +68,13 @@ function formatDate(value: string | null) {
 export default function AdminBookingsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [page, setPage] = useState(1);
+  // Keyset paging: the cursor that opened each page we've visited (null = first).
+  // "Next" pushes the server's nextCursor, "Previous" pops; every page costs the
+  // server the same however deep it is (no skip over earlier rows).
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const page = cursors.length;
+  const cursor = cursors[cursors.length - 1];
+  const firstPage = () => setCursors([null]);
   const [status, setStatus] = useState<TripStatus | ''>('');
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
@@ -85,16 +92,19 @@ export default function AdminBookingsPage() {
   const [fleet, setFleet] = useState<FleetSelection>({});
   const states = useQuery({ queryKey: ['nigerian-states'], queryFn: listStates });
   const vehicles = useQuery({ queryKey: ['vehicle-types', 'public'], queryFn: listVehicleTypes });
+  const searchTerm = useDebounced(search.trim());
   const requests = useQuery({
-    queryKey: ['admin-bookings', page, status, search],
+    queryKey: ['admin-bookings', cursor, status, searchTerm],
     queryFn: () => listAdminBookings({
-      page,
+      cursor: cursor ?? undefined,
       limit: 20,
       status: status || undefined,
-      search: search.trim() || undefined,
+      search: searchTerm || undefined,
       sortBy: 'createdAt',
       order: 'desc',
     }),
+    // Keep the current rows on screen while the next page / search loads.
+    placeholderData: keepPreviousData,
   });
   const data = requests.data;
   const pageCount = data?.totalPages ?? 0;
@@ -232,7 +242,7 @@ export default function AdminBookingsPage() {
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
-              setPage(1);
+              firstPage();
             }}
           />
           <Select
@@ -240,7 +250,7 @@ export default function AdminBookingsPage() {
             value={status}
             onChange={(next) => {
               setStatus(next);
-              setPage(1);
+              firstPage();
             }}
             options={STATUSES.map((item) => ({ value: item.value, label: item.label }))}
             className="h-[46px] rounded-lg"
@@ -375,7 +385,7 @@ export default function AdminBookingsPage() {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setPage((value) => value - 1)}
+                onClick={() => setCursors((stack) => (stack.length > 1 ? stack.slice(0, -1) : stack))}
                 disabled={page <= 1}
                 className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-gray-300 hover:border-gold/40 disabled:opacity-40"
               >
@@ -383,8 +393,11 @@ export default function AdminBookingsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setPage((value) => value + 1)}
-                disabled={page >= pageCount}
+                onClick={() => {
+                  const next = data.nextCursor;
+                  if (next) setCursors((stack) => [...stack, next]);
+                }}
+                disabled={!data.nextCursor || requests.isPlaceholderData}
                 className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-gray-300 hover:border-gold/40 disabled:opacity-40"
               >
                 Next

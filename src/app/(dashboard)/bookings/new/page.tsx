@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import {
   Car,
   Check,
@@ -444,9 +444,9 @@ export default function NewBookingPage() {
       <div className="rounded-2xl border border-border bg-surface p-6 lg:p-8">
         <Steps current={step} />
         <AnimatePresence mode="wait">
-          <motion.div key={step} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
+          <m.div key={step} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
             {content[step - 1]}
-          </motion.div>
+          </m.div>
         </AnimatePresence>
         <div className="mt-8 flex gap-3 border-t border-border pt-6">
           {step > 1 && <button type="button" onClick={prevStep} className="flex items-center gap-2 rounded-xl border border-border px-5 py-2.5 text-sm font-medium text-gray-300 hover:border-gray-500 hover:text-white"><ChevronLeft size={16} /> Back</button>}

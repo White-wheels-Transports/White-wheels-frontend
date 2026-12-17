@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -71,7 +71,7 @@ function VehicleCard({ vehicle, index }: { vehicle: VehicleTypeSummary; index: n
   const presentation = PRESENTATION[vehicle.slug];
 
   return (
-    <motion.article
+    <m.article
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
@@ -125,7 +125,7 @@ function VehicleCard({ vehicle, index }: { vehicle: VehicleTypeSummary; index: n
           <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
         </Link>
       </div>
-    </motion.article>
+    </m.article>
   );
 }
 
@@ -133,7 +133,7 @@ function VehicleCard({ vehicle, index }: { vehicle: VehicleTypeSummary; index: n
 
 function CourierCard() {
   return (
-    <motion.article
+    <m.article
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
@@ -163,7 +163,7 @@ function CourierCard() {
           Send a parcel <ArrowRight size={15} />
         </Link>
       </div>
-    </motion.article>
+    </m.article>
   );
 }
 
@@ -184,7 +184,7 @@ export function FleetShowcase() {
   return (
     <section id="fleet" className="bg-surface-dark px-6 py-20">
       <div className="mx-auto max-w-5xl">
-        <motion.div
+        <m.div
           className="mb-10 text-center"
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -196,7 +196,7 @@ export function FleetShowcase() {
           <p className="mx-auto mt-3 max-w-lg text-sm text-gray-400">
             Every vehicle comes with a professional driver. Tell us your group size and we make sure the seats add up.
           </p>
-        </motion.div>
+        </m.div>
 
         <div className={`grid grid-cols-1 gap-5 sm:grid-cols-2 ${desktopCols}`}>
           {fleet.map((vehicle, i) => (

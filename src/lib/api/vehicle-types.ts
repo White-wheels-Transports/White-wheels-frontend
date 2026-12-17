@@ -165,6 +165,17 @@ export async function syncStagedVehicleImages() {
 }
 
 /** Cloudinary delivery URL with on-the-fly format/quality/size (see backend docs/vehicle-images.md). */
+/**
+ * A resized, auto-format (AVIF/WebP), auto-quality copy of a Cloudinary image URL.
+ * `secure_url` is the original upload (often several MB); thumbnails should never
+ * download it. Non-Cloudinary URLs are returned unchanged.
+ */
+export function cloudinaryResized(secureUrl: string, width: number, height: number): string {
+  const marker = '/image/upload/';
+  if (!secureUrl.startsWith('https://res.cloudinary.com/') || !secureUrl.includes(marker)) return secureUrl;
+  return secureUrl.replace(marker, `${marker}f_auto,q_auto,c_fill,g_auto,w_${width},h_${height}/`);
+}
+
 export function cloudinaryUrl(
   cloudName: string,
   publicId: string,

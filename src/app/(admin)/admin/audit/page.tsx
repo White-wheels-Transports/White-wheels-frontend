@@ -11,6 +11,7 @@ import { AUDIT_CATEGORIES, getAuditTrail, type AuditCategory, type AuditLine } f
 import { fleetKeys, listDrivers } from '@/lib/api/fleet';
 import { listUsers } from '@/lib/api/users';
 import { useAuthStore } from '@/store/auth';
+import { useDebounced } from '@/hooks/useDebounced';
 import { badgeLabel } from '@/components/ui/Badge';
 import { ServiceTag } from '@/components/ui/ServiceTag';
 
@@ -41,16 +42,6 @@ function dayLabel(iso: string) {
   if (isToday(d)) return 'Today';
   if (isYesterday(d)) return 'Yesterday';
   return format(d, 'EEEE d MMMM yyyy');
-}
-
-/** Typing in a box shouldn't fire a request per key. */
-function useDebounced<T>(value: T, ms = 350) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
 }
 
 export default function AuditPage() {
